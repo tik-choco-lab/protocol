@@ -147,3 +147,9 @@ tc-vrm-viewer が起点)、旧バージョンのレコードは `onupgradeneeded
 - tc-travel: `src/lib/town/vrmResolve.ts`(`resolveTownVrmBytes`)
 - `character-index` トピックとの関係: [SHARED_BUS.md](SHARED_BUS.md) の「既存トピック:
   `character-index`」節、[keys/tc-town.md](keys/tc-town.md)
+
+## 後継仕様
+
+新規アバター公開と共有ライブラリの後継契約は [vrm-avatar-v1.md](vrm-avatar-v1.md) を参照。
+TCAV 暗号化と IndexedDB `tc-vrm-library` へ移行する。旧 DB は全アプリの移行完了まで
+読み取り互換のために保持し、新規公開では平文 VRM を使用しない。

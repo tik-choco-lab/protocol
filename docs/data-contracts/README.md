@@ -60,6 +60,10 @@ tc-protocol はあくまで**仕様ドキュメントと参照用の型定義**�
   シグナリング名前空間(`inviteSalt`/`inviteCode`)を全アプリで固定する `mistSignaling` の仕様
 - [docs/vrm-model-library.md](docs/vrm-model-library.md) : tc-vrm-viewer/tc-town/tc-travel が
   共有する VRMモデルライブラリ(IndexedDB `tc-vrm-viewer`/`models`)の仕様
+- [docs/signed-envelope-v2.md](docs/signed-envelope-v2.md) : mistseed / mistl 共通の正規 JSON・署名付き record / peer エンベロープ仕様
+- [docs/user-profile-v2.md](docs/user-profile-v2.md) : `tc:profile` (本人プロフィール) / `tc:avatar` (ルーム内 VRM アバター) の仕様
+- [docs/vrm-avatar-v1.md](docs/vrm-avatar-v1.md) : TCAV 暗号化 VRM と後継の共有ライブラリ(IndexedDB `tc-vrm-library`)の仕様
+- [test-vectors/](test-vectors/README.md) : TypeScript / Rust 共通の再現可能な JSON テストベクターと生成方法
 - [reference/](reference/) : sharedBus/appManifest/llmConfig/mistSignaling の正本(参照実装)。
   `scripts/sync-vendored.mjs` が各アプリへ配布する
 - [types/](types/) : 各アプリの値スキーマの TypeScript 型定義(参照用)

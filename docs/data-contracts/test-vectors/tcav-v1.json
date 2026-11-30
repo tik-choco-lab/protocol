@@ -1,0 +1,136 @@
+{
+  "spec": "TCAV v1",
+  "source": "mistseed/src/__tests__/avatar-seal.test.ts",
+  "vector": {
+    "keyHex": "fffcf9f6f3f0edeae7e4e1dedbd8d5d2cfccc9c6c3c0bdbab7b4b1aeaba8a5a2",
+    "key": "__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI",
+    "ivHex": "101112131415161718191a1b",
+    "aadHex": "5443415601",
+    "plaintextHex": "676c5446020000000102030405060708090a0b0c0d0e",
+    "vrmChecksum": "9696a1c1c9861682abf1fd71ca34290316007ab88230dd6edc7cdedbdfc16e1f",
+    "ciphertextHex": "470f502873a4c153344b08de1b51d7afc01e0e3b2625",
+    "tagHex": "ddde68ae35cb12d7d26f9eed1be95dad",
+    "envelopeHex": "5443415601101112131415161718191a1b470f502873a4c153344b08de1b51d7afc01e0e3b2625ddde68ae35cb12d7d26f9eed1be95dad",
+    "cid": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy",
+    "vrmRef": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy.__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI"
+  },
+  "cases": [
+    {
+      "id": "fixed-tcav",
+      "input": {
+        "envelopeHex": "5443415601101112131415161718191a1b470f502873a4c153344b08de1b51d7afc01e0e3b2625ddde68ae35cb12d7d26f9eed1be95dad",
+        "key": "__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI"
+      },
+      "expected": {
+        "accepted": true,
+        "plaintextHex": "676c5446020000000102030405060708090a0b0c0d0e"
+      }
+    },
+    {
+      "id": "legacy-plaintext",
+      "input": {
+        "envelopeHex": "676c5446020000000102030405060708090a0b0c0d0e"
+      },
+      "expected": {
+        "accepted": true,
+        "plaintextHex": "676c5446020000000102030405060708090a0b0c0d0e"
+      }
+    },
+    {
+      "id": "no-key",
+      "input": {
+        "envelopeHex": "5443415601101112131415161718191a1b470f502873a4c153344b08de1b51d7afc01e0e3b2625ddde68ae35cb12d7d26f9eed1be95dad"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "missing-key"
+      }
+    },
+    {
+      "id": "wrong-key",
+      "input": {
+        "envelopeHex": "5443415601101112131415161718191a1b470f502873a4c153344b08de1b51d7afc01e0e3b2625ddde68ae35cb12d7d26f9eed1be95dad",
+        "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "authentication"
+      }
+    },
+    {
+      "id": "tampered-tag",
+      "input": {
+        "envelopeHex": "5443415601101112131415161718191a1b470f502873a4c153344b08de1b51d7afc01e0e3b2625ddde68ae35cb12d7d26f9eed1be95dac",
+        "key": "__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "authentication"
+      }
+    },
+    {
+      "id": "unknown-version",
+      "input": {
+        "envelopeHex": "5443415602101112131415161718191a1b470f502873a4c153344b08de1b51d7afc01e0e3b2625ddde68ae35cb12d7d26f9eed1be95dad",
+        "key": "__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "version"
+      }
+    },
+    {
+      "id": "unknown-version-no-key",
+      "input": {
+        "envelopeHex": "5443415602101112131415161718191a1b470f502873a4c153344b08de1b51d7afc01e0e3b2625ddde68ae35cb12d7d26f9eed1be95dad"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "version"
+      }
+    },
+    {
+      "id": "truncated",
+      "input": {
+        "envelopeHex": "5443415601101112131415161718191a1b",
+        "key": "__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "format"
+      }
+    },
+    {
+      "id": "truncated-no-key",
+      "input": {
+        "envelopeHex": "54434156"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "format"
+      }
+    },
+    {
+      "id": "plaintext-with-key",
+      "input": {
+        "envelopeHex": "676c5446020000000102030405060708090a0b0c0d0e",
+        "key": "__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "format"
+      }
+    },
+    {
+      "id": "noncanonical-key",
+      "input": {
+        "envelopeHex": "5443415601101112131415161718191a1b470f502873a4c153344b08de1b51d7afc01e0e3b2625ddde68ae35cb12d7d26f9eed1be95dad",
+        "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "base64url"
+      }
+    }
+  ]
+}
