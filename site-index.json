@@ -30,7 +30,7 @@
       "path": "docs/data-contracts/docs/did-identity.md",
       "slug": "did-identity",
       "title": "DID identity の統一仕様",
-      "summary": "tc-storage / tc-chat / tc-vrm-viewer / tc-news / tc-vrsns2 が共有する DID(did:key, Ed25519)を、単一の identity に 収束させるための仕様。docs/keys/tc-storage.md の「DID identity 実装の 重複」で指摘していた不統一は、この共有キー方式によって解消されている。"
+      "summary": "tc-storage / tc-chat / tc-vrm-viewer / tc-news / tc-vrsns2 / tc-linkai が共有する DID(did:key, Ed25519)を、単一の identity に 収束させるための仕様。docs/keys/tc-storage.md の「DID identity 実装の 重複」で指摘していた不統一は、この共有キー方式によって解消されている。"
     },
     {
       "path": "docs/data-contracts/docs/encrypted-bundle.md",
@@ -57,10 +57,34 @@
       "summary": "mistlib(mist-web-wrapper)の MistNode を構築する際に必須となった Nostr シグナリング設定 inviteSalt/inviteCode を、tik-choco ファミリー全アプリで同一の値に固定するための契約。 sharedBus/appManifest/llmConfig と同じ vendor 配布方式(reference/ 参照実装 + protocol/scripts/sync-vendored.mjs)を採る。"
     },
     {
+      "path": "docs/data-contracts/docs/mistlib-diagnostics.md",
+      "slug": "mistlib-diagnostics",
+      "title": "Shared mistlib diagnostics",
+      "summary": "Canonical implementation: ../reference/mistlibDiagnostics.ts."
+    },
+    {
       "path": "docs/data-contracts/docs/mistllm-wire.md",
       "slug": "mistllm-wire",
       "title": "tc-mistllm の P2P ワイヤプロトコル",
       "summary": "tc-mistllm が mistlib の P2P ルーム上でやり取りする JSON メッセージの仕様。 consumer(LLM を利用する側)と provider(LLM を提供する側)がピア同士で直接メッセージを 送受信する(サーバー仲介なし)。ピアは信頼できないため、受信側は必ず全フィールドの 型・値を検証してから使うこと(自プロトコル内でも conventions.md の 「クロスアプリ読み取りの原則」と同じ防御的パースの姿勢を取る)。"
+    },
+    {
+      "path": "docs/data-contracts/docs/signed-envelope-v2.md",
+      "slug": "signed-envelope-v2",
+      "title": "TC Signed Envelope v2",
+      "summary": "mistseed (TypeScript) / mistl (Rust) および tc 系アプリが共通に使う、署名付き JSON の エンベロープ仕様。永続・中継可能なレコード(record)と、ルーム内の一時的なメッセージ (peer)を同じ署名方式で扱う。既存の v1 は読み取り互換のために残し、v2 は別の署名ドメインとする。"
+    },
+    {
+      "path": "docs/data-contracts/docs/user-profile-v2.md",
+      "slug": "user-profile-v2",
+      "title": "ユーザープロフィール v2 (tc:profile / tc:avatar)",
+      "summary": "アプリ・端末横断の本人プロフィール(2D の表示情報)と、ルーム内の VRM アバター(3D)を 分離する契約。TC Signed Envelope v2 による本人認証・署名を使う。 表示名・画像等は本人の自己申告であり、管理者権限やライセンスの証明には使わない。"
+    },
+    {
+      "path": "docs/data-contracts/docs/vrm-avatar-v1.md",
+      "slug": "vrm-avatar-v1",
+      "title": "VRM アバター暗号化コンテンツ v1 (TCAV)",
+      "summary": "共有コンテンツストアに公開するアバターの VRM は、常に TCAV で暗号化したバイト列とする。 平文はローカルのインポート・レンダリング処理中にのみ扱う。ルーム参加者にはレンダリングのため 復号鍵を渡すため、この仕様はストア・他ピアのブロックキャッシュ・エスクローにそのまま使える .vrm ファイルを残さないためのものであり、アクセス制御や DRM ではない。"
     },
     {
       "path": "docs/data-contracts/docs/vrm-model-library.md",
@@ -85,7 +109,7 @@
           "readers": [
             "tc-books"
           ],
-          "source": "tc-books本体(他worker実装中)",
+          "source": "tc-books本体",
           "crossApp": false
         },
         {
@@ -97,7 +121,7 @@
           "readers": [
             "tc-books"
           ],
-          "source": "tc-books本体(他worker実装中)",
+          "source": "tc-books本体",
           "crossApp": false
         },
         {
@@ -109,7 +133,7 @@
           "readers": [
             "tc-books"
           ],
-          "source": "tc-books本体(他worker実装中)",
+          "source": "tc-books本体",
           "crossApp": false
         },
         {
@@ -121,7 +145,7 @@
           "readers": [
             "tc-books"
           ],
-          "source": "tc-books本体(他worker実装中)",
+          "source": "tc-books本体",
           "crossApp": false
         },
         {
@@ -133,7 +157,7 @@
           "readers": [
             "tc-books"
           ],
-          "source": "tc-books本体(他worker実装中)",
+          "source": "tc-books本体",
           "crossApp": false
         },
         {
@@ -466,6 +490,72 @@
           ],
           "source": "共有バスの真の共有キー(アプリ名プレフィックスなし)。詳細は ../SHARED_BUS.md の lingo-card-inbox トピック",
           "crossApp": true
+        }
+      ]
+    },
+    {
+      "app": "tc-linkai",
+      "path": "docs/data-contracts/docs/keys/tc-linkai.md",
+      "title": "tc-linkai の localStorage キー",
+      "summary": "mistlib 使用: あり。tc-vrm-viewer 参照実装と同じ共有 DID identity 方式を使い、 identity レコードを mistlib の OPFS ストレージ(CID)に保存し、localStorage に共有CID ポインタと自アプリのローカルミラーを持つ(tc-linkai/src/profile/didIdentity.ts, tc-linkai/src/profile/sharedStorage.ts)。実 mistlib transport 使用時のみ共有ストレージへ 接続…",
+      "keys": [
+        {
+          "key": "tc-shared-did-identity-cid-v1",
+          "schema": "string(mistlib storage 上の identity レコードの CID)",
+          "writers": [
+            "tc-storage",
+            "tc-chat",
+            "tc-vrm-viewer",
+            "tc-news",
+            "tc-vrsns2",
+            "tc-linkai"
+          ],
+          "readers": [
+            "tc-storage",
+            "tc-chat",
+            "tc-vrm-viewer",
+            "tc-news",
+            "tc-vrsns2",
+            "tc-linkai"
+          ],
+          "source": "tc-linkai/src/profile/didIdentity.ts(sharedIdentityCidKey)。詳細は ../did-identity.md",
+          "crossApp": true
+        },
+        {
+          "key": "tc-linkai-did-identity-v1",
+          "schema": "DidIdentity のJSONローカルミラー(did, method: 'did:key', keyType: 'Ed25519', publicKeyMultibase, privateKeyPkcs8, createdAt)",
+          "writers": [
+            "tc-linkai"
+          ],
+          "readers": [
+            "tc-linkai"
+          ],
+          "source": "tc-linkai/src/profile/didIdentity.ts(localMirrorKey)。秘密鍵は PKCS#8 バイト列の base64、createdAt は ISO日時文字列",
+          "crossApp": false
+        },
+        {
+          "key": "tc-linkai:party-resume:<room>",
+          "schema": "{ id: string; at: number } のJSON。id はパーティID、at は保存時の Date.now()(ミリ秒)。10分間有効",
+          "writers": [
+            "tc-linkai"
+          ],
+          "readers": [
+            "tc-linkai"
+          ],
+          "source": "tc-linkai/src/play/PlayRuntime.ts(readPartyResume/persistPartyResume)、src/net/party/PartyManager.ts(PARTY_AWAY_MS = 600_000)。ルームごとの再参加同意ヒント",
+          "crossApp": false
+        },
+        {
+          "key": "tc-linkai:friends-v1",
+          "schema": "Friend[] のJSON(上限200件)。各要素は { uid: string; name: string; color: string; portrait?: string; since: number; did?: string }。did は検証済みDID(旧uidのみのエントリでは省略)",
+          "writers": [
+            "tc-linkai"
+          ],
+          "readers": [
+            "tc-linkai"
+          ],
+          "source": "tc-linkai/src/profile/friends.ts(FRIENDS_KEY/FRIEND_LIMIT/Friend/loadFriends/saveFriends)",
+          "crossApp": false
         }
       ]
     },
@@ -1045,6 +1135,50 @@
       ]
     },
     {
+      "app": "tc-papers",
+      "path": "docs/data-contracts/docs/keys/tc-papers.md",
+      "title": "tc-papers の localStorage キー",
+      "summary": "論文レビューアプリ。mistlib 使用: あり(暗号化バックアップバンドルの storage_add CID保存に使う)",
+      "keys": [
+        {
+          "key": "tc-papers:reviews-v1",
+          "schema": "論文レビュー一覧(Paper[])",
+          "writers": [
+            "tc-papers"
+          ],
+          "readers": [
+            "tc-papers"
+          ],
+          "source": "tc-papers本体",
+          "crossApp": false
+        },
+        {
+          "key": "tc-papers:backup-publish-state-v1",
+          "schema": "{ v: 1; signature: string }(バックアップバンドルの内容シグネチャ。タイムスタンプ・progress相当を除いたSHA-256)",
+          "writers": [
+            "tc-papers"
+          ],
+          "readers": [
+            "tc-papers"
+          ],
+          "source": "papers-backup トピックの発行側変更検知用(無限churn防止)。契約対象外のアプリローカルキー",
+          "crossApp": false
+        },
+        {
+          "key": "tc-shared-papers-backup-v1",
+          "schema": "SharedRecord(meta は PapersBackupMeta。詳細は ../SHARED_BUS.md)",
+          "writers": [
+            "tc-papers"
+          ],
+          "readers": [
+            "tc-storage"
+          ],
+          "source": "共有バスの真の共有キー(アプリ名プレフィックスなし)。詳細は ../SHARED_BUS.md の papers-backup トピック",
+          "crossApp": true
+        }
+      ]
+    },
+    {
       "app": "tc-pdf-viewer",
       "path": "docs/data-contracts/docs/keys/tc-pdf-viewer.md",
       "title": "tc-pdf-viewer の localStorage キー",
@@ -1057,10 +1191,11 @@
             "tc-pdf-viewer"
           ],
           "readers": [
-            "tc-pdf-viewer"
+            "tc-pdf-viewer",
+            "tc-papers"
           ],
-          "source": "tc-pdf-viewer/src/services/storage.js:9-24",
-          "crossApp": false
+          "source": "tc-pdf-viewer/src/services/storage.js:9-24。tc-papers は src/lib/pdfViewerLibrary.ts で一覧を防御的にパースし(name/cid が文字列でないエントリは捨てる)、本体を storage_get(cid) で読んで自分の IndexedDB へコピーする。書き込みはしない",
+          "crossApp": true
         },
         {
           "key": "mist_custom_folders",
@@ -1412,10 +1547,9 @@
           ],
           "readers": [
             "tc-storage",
-            "tc-chat",
-            "tc-vrsns2"
+            "tc-chat"
           ],
-          "source": "tc-storage/src/storage/localSnapshot.ts:4; tc-chat/src/interop/tcStorageFiles.ts:42,68-101; tc-vrsns2/src/interop/tcStorageFiles.ts:46",
+          "source": "tc-storage/src/storage/localSnapshot.ts:4; tc-chat/src/interop/tcStorageFiles.ts:42,68-101",
           "crossApp": true
         },
         {
@@ -1611,6 +1745,30 @@
           "crossApp": false
         },
         {
+          "key": "tc-shared-papers-backup-v1",
+          "schema": "SharedRecord(meta は PapersBackupMeta。詳細は ../SHARED_BUS.md)",
+          "writers": [
+            "tc-papers"
+          ],
+          "readers": [
+            "tc-storage"
+          ],
+          "source": "tc-storage/src/app/appPapersBackupInbox.ts。共有バスの真の共有キー(アプリ名プレフィックスなし)。詳細は ../SHARED_BUS.md の papers-backup トピック",
+          "crossApp": true
+        },
+        {
+          "key": "tc-storage-papers-backup-imported-v1",
+          "schema": "{ v: 1, entries: Record<id, { checksum: string; fileId: string }> }",
+          "writers": [
+            "tc-storage"
+          ],
+          "readers": [
+            "tc-storage"
+          ],
+          "source": "tc-storage/src/app/appPapersBackupInbox.ts。共有バス papers-backup(tc-papers 発行)から取り込んだバックアップの冪等化用(id tc-papers-backup 固定、checksum/ファイルID対応で「生きているコピーは常に1つ」を維持)。詳細は ../SHARED_BUS.md",
+          "crossApp": false
+        },
+        {
           "key": "tc-shared-pdf-viewer-inbox-v1",
           "schema": "SharedRecord(meta.items は FileHandoffItem[]。詳細は ../SHARED_BUS.md)",
           "writers": [
@@ -1621,6 +1779,54 @@
           ],
           "source": "tc-storage/src/storage/fileHandoff.ts:16-21,94-129(publishFileHandoff); tc-storage/src/app/appFileHandoffActions.ts:24-37(sendFileToApp)。共有バスの真の共有キー(アプリ名プレフィックスなし)。詳細は ../SHARED_BUS.md の pdf-viewer-inbox トピック",
           "crossApp": true
+        },
+        {
+          "key": "tc-shared-vrsns2-space-inbox-v1",
+          "schema": "SharedRecord(meta.items は SpaceInboxItem[](id/name/category/cid/mimeType/updatedAt)。詳細は ../SHARED_BUS.md)",
+          "writers": [
+            "tc-vrsns2"
+          ],
+          "readers": [
+            "tc-storage"
+          ],
+          "source": "tc-vrsns2/src/interop/tcSpace.ts(syncTcSpace); tc-storage/src/app/appVrsns2SpaceInbox.ts。共有バスの真の共有キー(アプリ名プレフィックスなし)。詳細は ../SHARED_BUS.md の vrsns2-space-inbox トピック",
+          "crossApp": true
+        },
+        {
+          "key": "tc-storage-vrsns2-space-imported-v1",
+          "schema": "{ v: 1, entries: Record<id, { cid: string; fileId: string }> }(上限1000件)",
+          "writers": [
+            "tc-storage"
+          ],
+          "readers": [
+            "tc-storage"
+          ],
+          "source": "tc-storage/src/app/appVrsns2SpaceInbox.ts。共有バス vrsns2-space-inbox(tc-vrsns2 発行)から取り込んだカタログ項目の冪等化用(id === cid のため内容一致で重複排除)。詳細は ../SHARED_BUS.md",
+          "crossApp": false
+        },
+        {
+          "key": "tc-shared-vrsns2-catalog-inbox-v1",
+          "schema": "SharedRecord(meta.items は CatalogInboxItem[](id/name/cid/key/iv/mimeType/size/checksum/updatedAt)。詳細は ../SHARED_BUS.md)",
+          "writers": [
+            "tc-storage"
+          ],
+          "readers": [
+            "tc-vrsns2"
+          ],
+          "source": "tc-storage/src/app/appVrsns2CatalogOutbox.ts; tc-vrsns2/src/interop/spaceInbox.ts。共有バスの真の共有キー(アプリ名プレフィックスなし)。「TC Space」フォルダのスナップショットが変わるたび(デバウンス後)と起動時に1回、vrsns2-space-inbox から来たファイル(fileId)を除外した上で発行する(vrsns2-space-inbox と対になる受信トピック)。詳細は ../SHARED_BUS.md の vrsns2-catalog-inbox トピック",
+          "crossApp": true
+        },
+        {
+          "key": "tc-storage-vrsns2-catalog-published-v1",
+          "schema": "{ v: 1, entries: Record<fileId, { checksum: string; cid: string; key: string; iv: string }> }(上限1000件)",
+          "writers": [
+            "tc-storage"
+          ],
+          "readers": [
+            "tc-storage"
+          ],
+          "source": "tc-storage/src/app/appVrsns2CatalogOutbox.ts(publishedStateKey)。vrsns2-catalog-inbox 発行のキャッシュ — 平文チェックサムが変わらない限り前回の使い捨て鍵・IV・暗号文CIDをそのまま再利用し、毎回の再暗号化(毎回の新CID)による受け手側の重複取り込みを防ぐ。詳細は ../SHARED_BUS.md",
+          "crossApp": false
         }
       ]
     },
@@ -2477,16 +2683,40 @@
           "crossApp": false
         },
         {
-          "key": "tc-storage-snapshot-v1",
-          "schema": "tc-storage の StorageSnapshot(フォルダ/ファイル一覧)",
+          "key": "tc-shared-vrsns2-space-inbox-v1",
+          "schema": "SharedRecord(meta.items は SpaceInboxItem[]。詳細は ../SHARED_BUS.md)",
+          "writers": [
+            "tc-vrsns2"
+          ],
+          "readers": [
+            "tc-storage"
+          ],
+          "source": "tc-vrsns2/src/interop/tcSpace.ts(syncTcSpace)。カタログのローカル項目(アバター/ワールド/オブジェクト)のスナップショットを、カタログ変更のたびに全件再発行する(起動時にも1回)。tc-storage 側の「TC Space」フォルダへの取込元。共有バスの真の共有キー(アプリ名プレフィックスなし)。詳細は ../SHARED_BUS.md の vrsns2-space-inbox トピック",
+          "crossApp": true
+        },
+        {
+          "key": "tc-shared-vrsns2-catalog-inbox-v1",
+          "schema": "SharedRecord(meta.items は CatalogInboxItem[](id/name/cid/key/iv/mimeType/size/checksum/updatedAt)。詳細は ../SHARED_BUS.md)",
           "writers": [
             "tc-storage"
           ],
           "readers": [
             "tc-vrsns2"
           ],
-          "source": "tc-vrsns2/src/interop/tcStorageFiles.ts:46。tc-storage に保存済みのVRMアバターをCIDで再アップロードなしに読み込むための一覧取得のみに使う",
+          "source": "tc-storage/src/app/appVrsns2CatalogOutbox.ts; tc-vrsns2/src/interop/spaceInbox.ts(startCatalogInbox)。vrsns2-space-inbox と対になる受信トピック。tc-storage の「TC Space」フォルダの内容を tc-vrsns2 のオブジェクトカタログへ取り込む。アイテムは各アイテム専用の使い捨てAES-256-GCM鍵で暗号化されて公開され、生鍵+IV はバス上にのみ載る(復号できるのは同一オリジンのアプリだけ)。共有バスの真の共有キー(アプリ名プレフィックスなし)。詳細は ../SHARED_BUS.md の vrsns2-catalog-inbox トピック",
           "crossApp": true
+        },
+        {
+          "key": "tc-vrsns2:space-inbox:imported:v1",
+          "schema": "string[](解決済み tc-storage fileId の配列、上限2000件・古いものから破棄)",
+          "writers": [
+            "tc-vrsns2"
+          ],
+          "readers": [
+            "tc-vrsns2"
+          ],
+          "source": "tc-vrsns2/src/interop/spaceInbox.ts(IMPORTED_KEY)。vrsns2-catalog-inbox のアイテムを再取り込みしないための冪等化キー(成功と恒久的失敗の両方を記録)。詳細は ../SHARED_BUS.md の vrsns2-catalog-inbox トピック",
+          "crossApp": false
         }
       ]
     }
@@ -2520,6 +2750,11 @@
     {
       "path": "docs/data-contracts/reference/mistSignaling.ts",
       "name": "mistSignaling",
+      "lang": "ts"
+    },
+    {
+      "path": "docs/data-contracts/reference/mistlibDiagnostics.ts",
+      "name": "mistlibDiagnostics",
       "lang": "ts"
     },
     {

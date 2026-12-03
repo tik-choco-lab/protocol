@@ -22,7 +22,9 @@ mistlib は1ページにつき MistNode を1つしか持てないため、`src/l
 | `tc-vrsns2:catalog:avatars-v1` | アバターカタログ(`CatalogItem[]`、CIDで参照) | tc-vrsns2 | tc-vrsns2 | tc-vrsns2/src/storage/catalog.ts:18 |
 | `tc-vrsns2:catalog:worlds-v1` | ワールドカタログ(`CatalogItem[]`、CIDで参照) | tc-vrsns2 | tc-vrsns2 | tc-vrsns2/src/storage/catalog.ts:19 |
 | `tc-vrsns2:catalog:objects-v1` | オブジェクトカタログ(`CatalogItem[]`、CIDで参照) | tc-vrsns2 | tc-vrsns2 | tc-vrsns2/src/storage/catalog.ts:20 |
-| `tc-storage-snapshot-v1` | tc-storage の `StorageSnapshot`(フォルダ/ファイル一覧) | tc-storage | **tc-vrsns2(クロスアプリ読み取り、読み取り専用)** | tc-vrsns2/src/interop/tcStorageFiles.ts:46。tc-storage に保存済みのVRMアバターをCIDで再アップロードなしに読み込むための一覧取得のみに使う |
+| `tc-shared-vrsns2-space-inbox-v1` | `SharedRecord`(`meta.items` は `SpaceInboxItem[]`。詳細は [../SHARED_BUS.md](../SHARED_BUS.md)) | **tc-vrsns2** | tc-storage(クロスアプリ読み取り) | tc-vrsns2/src/interop/tcSpace.ts(`syncTcSpace`)。カタログのローカル項目(アバター/ワールド/オブジェクト)のスナップショットを、カタログ変更のたびに全件再発行する(起動時にも1回)。tc-storage 側の「TC Space」フォルダへの取込元。共有バスの真の共有キー(アプリ名プレフィックスなし)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md) の `vrsns2-space-inbox` トピック |
+| `tc-shared-vrsns2-catalog-inbox-v1` | `SharedRecord`(`meta.items` は `CatalogInboxItem[]`(id/name/cid/key/iv/mimeType/size/checksum/updatedAt)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md)) | **tc-storage** | tc-vrsns2(クロスアプリ読み取り) | tc-storage/src/app/appVrsns2CatalogOutbox.ts; tc-vrsns2/src/interop/spaceInbox.ts(`startCatalogInbox`)。`vrsns2-space-inbox` と対になる受信トピック。tc-storage の「TC Space」フォルダの内容を tc-vrsns2 のオブジェクトカタログへ取り込む。アイテムは各アイテム専用の使い捨てAES-256-GCM鍵で暗号化されて公開され、生鍵+IV はバス上にのみ載る(復号できるのは同一オリジンのアプリだけ)。共有バスの真の共有キー(アプリ名プレフィックスなし)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md) の `vrsns2-catalog-inbox` トピック |
+| `tc-vrsns2:space-inbox:imported:v1` | `string[]`(解決済み tc-storage fileId の配列、上限2000件・古いものから破棄) | tc-vrsns2 | tc-vrsns2 | tc-vrsns2/src/interop/spaceInbox.ts(`IMPORTED_KEY`)。`vrsns2-catalog-inbox` のアイテムを再取り込みしないための冪等化キー(成功と恒久的失敗の両方を記録)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md) の `vrsns2-catalog-inbox` トピック |
 
 ## 設計メモ(ソースコードのコメントより)
 
@@ -49,9 +51,24 @@ mistlib は1ページにつき MistNode を1つしか持てないため、`src/l
   ローカルミラーのみ `tc-vrsns2-did-identity-v1`(ハイフン区切り + `v1` サフィックス)
   という例外的な命名だが、これは他アプリ(tc-storage/tc-chat/tc-vrm-viewer/tc-news)の
   ローカルミラーキー命名に揃えたもの。
-- `tc-storage-snapshot-v1` の読み取りは常に防御的パース([../conventions.md](../conventions.md)
-  の「クロスアプリ読み取りの原則」通り)で、壊れている・存在しない場合は空リストにフォール
-  バックする(例外を投げない)。
+- **共有バス発行(vrsns2-space-inbox)**: カタログのローカル項目(origin が self のもの)だけを
+  `vrsns2-space-inbox` トピックへ全件再発行する(`tc-vrsns2/src/storage/catalog.ts` の
+  `publishSpaceSnapshot()`、`src/interop/tcSpace.ts` の `syncTcSpace`)。foreign 項目
+  (tc-town のキャラクターやピアのアバター)は他者のバイト列を再配布しないため発行しない。
+  本文は既に平文で mistlib コンテンツストアに公開済みのため、CID をそのまま共有する
+  (暗号化なし)。tc-storage が購読し「TC Space」フォルダへ取り込む。契約詳細は
+  [../SHARED_BUS.md](../SHARED_BUS.md)。
+- **共有バス受信(vrsns2-catalog-inbox)**: tc-storage の「TC Space」フォルダの内容は
+  `vrsns2-catalog-inbox` トピックでこちらが購読する(`src/interop/spaceInbox.ts` の
+  `startCatalogInbox`、アプリ起動後1回)。tc-storage は全ファイルをフォルダ鍵で暗号化して
+  保管しており他アプリには読めないため、送り手は各アイテムをアイテム専用の使い捨て
+  AES-256-GCM鍵で暗号化して `storage_add` し、生鍵+IV を `meta.items[]` にインラインで
+  載せる(鍵は共有バスという同一オリジン経路から外に出ない)。受信側は復号+平文SHA-256
+  照合に成功したものだけを `addForeignToCatalog` でオブジェクトカタログへ取り込む
+  (origin: 'foreign' になり、`vrsns2-space-inbox` へは返送されない)。取り込んだアイテムの
+  cid は暗号文の cid であるため、ルームへ実際に配置した時点で初めて平文バイト列を
+  `storage_add` して公開し、その平文cidを配置に載せる(「配置時の平文公開」、
+  `src/ui/useSession.ts` の `placeObject`)。契約詳細は [../SHARED_BUS.md](../SHARED_BUS.md)。
 - mistlib のノードID(`tc-vrsns2:node-id`)はタブ単位の識別子であり、複数タブが衝突しない
   よう意図的に `sessionStorage` に置かれている(`tc-vrsns2/src/lib/mistNode.ts:14`)。
   localStorage ではないため上表には含めていない。

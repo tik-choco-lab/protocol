@@ -108,9 +108,11 @@ function subscribeShared(topic: string, callback: (record: SharedRecord) => void
 | tc-travel | `tc-travel/src/lib/drive/sharedBus.ts` | TypeScript |
 | tc-books | `tc-books/src/lib/sharedBus.ts` | TypeScript |
 | tc-lingo | `tc-lingo/src/lib/sharedBus.ts` | TypeScript |
+| tc-presenter | `tc-presenter/src/lib/sharedBus.ts` | TypeScript |
+| tc-vrsns2 | `tc-vrsns2/src/lib/sharedBus.ts` | TypeScript |
 
-10ファイルは `APP_NAME` 定数(vendor 先アプリ名)以外、実装をできる限り同一に保つ。
-編集する場合は10ファイルすべてに反映すること。各ファイル冒頭のヘッダコメントに
+12ファイルは `APP_NAME` 定数(vendor 先アプリ名)以外、実装をできる限り同一に保つ。
+編集する場合は12ファイルすべてに反映すること。各ファイル冒頭のヘッダコメントに
 この同期義務と契約バージョンを明記してある。
 
 正本(参照実装)は [reference/sharedBus.ts](../reference/sharedBus.ts) /
@@ -559,6 +561,200 @@ tc-storage のドライブへ自動でファイルとして複製するための
   へは tc-storage 自身が書き込む。tc-books はバス経由でレコードを渡すだけで、tc-storage の
   他の localStorage キーを直接読み書きしない。
 
+## 既存トピック: `papers-backup`
+
+tc-papers(論文レビューアプリ)のレビューデータ(`tc-papers:reviews-v1` の全件)を、
+tc-storage のドライブへ自動でファイルとして複製するためのトピック。`books-backup` と
+完全に同型: 使い捨て鍵の暗号化方式・単一の安定IDを持つバックアップバンドル1件のみ・
+「生きているコピーは常に1つ」置換パターン、のすべてを引き継ぐ。PDF本体(IndexedDB)は
+含まない(レビューのメタデータのみ)。
+
+- **書き手**: tc-papers(vendored `sharedBus.ts` 経由)。レビュー/キューの変更にデバウンス後
+  追従して発行するほか、起動時にも1回発行する(自動保存の一環)。`cid` は常に `""` 固定で、
+  暗号化済みバンドルへのポインタを `meta` にインラインで持つ。
+
+  ```ts
+  interface PapersBackupMeta {
+    v: 1
+    updatedAt: string  // ISO 8601
+    item: {
+      id: 'tc-papers-backup'  // 安定ID(固定)。「生きているコピーは常に1つ」の置換キー
+      name: 'tc-papers-backup.json'
+      mimeType: 'application/json'
+      size: number           // 平文バイト長
+      checksum: string       // 平文(バンドルJSON)のSHA-256 hex
+      cid: string            // AES-256-GCM暗号化済みバイト列の mistlib storage_add CID
+      key: string            // Base64。使い捨てAES-256-GCM鍵材料(発行ごとに新規)
+      iv: string             // Base64。96-bit IV
+      updatedAt: string      // ISO 8601
+    }
+  }
+  ```
+
+  バックアップ本体は `{ v: 1, app: 'tc-papers', exportedAt, papers }` 形状で、`papers` は
+  `tc-papers:reviews-v1` の生配列(各論文のレビュー結果/スコア/進行状態を含む)をそのまま
+  整形JSON化したもの。
+
+- **設計判断(暗号化・単一レコード置換)**: `books-backup` と同じ判断を採る。バンドルは
+  localStorage 由来で mistlib block store には元々存在しない新規露出のため、使い捨て
+  AES-256-GCM鍵で暗号化しciphertextのみCID化、鍵/IVはmetaにインライン(同一オリジン信頼境界の
+  内側)する。安定 `id`(`tc-papers-backup` 固定)に対し内容が変わると新しい `checksum`/`cid` で
+  再発行され、受け手は取り込み済みファイルを in-place で置換する。冪等キーは `checksum`
+  (平文SHA-256)。
+- **発行側の変更検知**: `books-backup` と同じく、`exportedAt` 相当のタイムスタンプを除いた
+  内容シグネチャ(SHA-256)を `tc-papers:backup-publish-state-v1` に記録し、変化が無ければ
+  再発行しない(無限churn防止)。加えて各論文の一時的な `progress` フィールド(スキャン/OCR/
+  生成中の進行状況)もシグネチャ計算から除外し、進行中のティックごとの再発行を防ぐ
+  (バンドル本体には `progress` を含めたまま発行する — 除外するのはシグネチャ計算のみ)。
+  発行成功時のみシグネチャを更新する。
+- **読み手**: tc-storage(`src/app/appPapersBackupInbox.ts`)。起動時に
+  `readShared("papers-backup")` を1回読み、以後 `subscribeShared` で購読する。
+  `storage_get(cid)` → AES-GCM復号 → SHA-256チェックサム照合の順に処理し、一致した平文だけを
+  ルート直下の専用フォルダ「TC Papers」へ `tc-papers-backup.json` として取り込む。取込状態は
+  `tc-storage-papers-backup-imported-v1`(`{ v: 1, entries: Record<id, { checksum, fileId }> }`)に
+  記録し、`books-backup` と同じ「生きているコピーは常に1つ」の置換ロジックで管理する。
+- **取込失敗の扱い(一時的 vs 恒久的)**: `books-backup`/`town-backup` と同じ分類。
+  一時的な失敗(mistモジュールのロード失敗、`storage_get` の失敗など)は取込済みマークを
+  つけず、次回のrepublish/購読で再試行する。恒久的な失敗(復号エラー、チェックサム不一致)は
+  恒久的に取込済み扱いとしてマークし、以後の再発行では無視する。
+- **クロスアプリ書き込みについて**: 他のインボックス系トピックと同様、`tc-storage-snapshot-v1`
+  へは tc-storage 自身が書き込む。tc-papers はバス経由でレコードを渡すだけで、tc-storage の
+  他の localStorage キーを直接読み書きしない。
+
+## 既存トピック: `vrsns2-space-inbox`
+
+tc-vrsns2(表示名「TC Space」)のローカルコンテンツカタログ(アバター/ワールド/配置オブジェクト、
+`tc-vrsns2:catalog:*` 参照)を、tc-storage のドライブへファイルとして複製するためのトピック。
+tc-vrsns2 で追加したアセットが tc-storage 側の専用フォルダ「TC Space」に自動で並ぶ。
+
+- **書き手**: tc-vrsns2(`src/interop/tcSpace.ts` の `syncTcSpace`)。カタログの変更
+  (追加/削除/foreign昇格)のたびに、`src/storage/catalog.ts` の `publishSpaceSnapshot()` が
+  カタログ全体のスナップショットを全件再発行するほか、起動時にも1回発行する。
+  `cid` は常に `""` 固定で、全エントリのポインタを `meta` にインラインで持つ。
+
+  ```ts
+  interface Vrsns2SpaceInboxMeta {
+    v: 1
+    items: {
+      id: string       // エントリの cid そのもの(下記「id === cid」参照)
+      name: string     // 表示名(拡張子なし)
+      category: 'avatar' | 'world' | 'object'
+      cid: string      // 平文バイト列の mistlib storage_add CID
+      mimeType: string // ファイリングヒント(model/vrm, model/gltf-binary, image/webp, …)
+      updatedAt: string // ISO 8601
+    }[]
+  }
+  ```
+
+  上限は300件(3カタログ×100件)。`id` はエントリの内容CIDと同一である
+  (**id === cid**)。内容が変わると新しい CID = 新しい id になる。
+
+- **設計判断(暗号化なし)**: `note-doc-index` と同じ判断。アバター/ワールド/オブジェクトの
+  バイト列は tc-vrsns2 がカタログ追加時に既に平文のまま同一オリジン共有の mistlib コンテンツ
+  ストアへ `storage_add` 済みであり(ルーム共有のため公開)、CID をバスに乗せても新たな露出を
+  生まない。したがって `storage-drive-inbox`/`town-backup` の使い捨て鍵暗号化は行わない。
+- **読み手**: tc-storage(`src/app/appVrsns2SpaceInbox.ts`)。起動時に
+  `readShared("vrsns2-space-inbox")` を1回読み、以後 `subscribeShared` で購読する。
+  `storage_get(cid)` で平文バイト列を取得し、ルート直下の専用フォルダ「TC Space」へ
+  mimeType 由来の拡張子を付けたファイルとして取り込む(`model/vrm`→`.vrm`、
+  `model/gltf-binary`→`.glb`、`image/*`→サブタイプ等。`application/octet-stream` の
+  splat ワールドはマジックバイトのスニッフィングで `.ply`/`.ksplat` を補う)。取込状態は
+  `tc-storage-vrsns2-space-imported-v1`(`{ v: 1, entries: Record<id, { cid, fileId }> }`)に記録する。
+- **編集と削除の伝播について**: id === cid のため、tc-vrsns2 側でアセットを編集すると新しい
+  CID = 新しい id の別ファイルとして取り込まれる(旧ファイルはユーザーが削除するまで残る)。
+  in-place 置換は行わない(`note-doc-index` の安定ID置換とはこの点で異なる)。削除は他の
+  インボックス系トピックと同様に伝播しない: 次回発行からエントリが外れるだけで、既存コピーは
+  そのまま残る。取り込み済み id は二度と再取り込みしない(ユーザーが削除したファイルも、
+  同じ CID のままでは復元されない)。
+- **取込失敗の扱い(一時的 vs 恒久的)**: `note-doc-index` と同じ。平文取得しか行わないため
+  検証すべきチェックサムが存在せず、恒久的失敗の区分はない。一時的な失敗(mistモジュールの
+  ロード失敗、`storage_get` の失敗など)は取込済みマークをつけず、次回の republish/購読で
+  再試行する。
+- **クロスアプリ書き込みについて**: 他のインボックス系トピックと同様、`tc-storage-snapshot-v1`
+  へは tc-storage 自身が書き込む。tc-vrsns2 はバス経由でレコードを渡すだけで、tc-storage の
+  他の localStorage キーを直接読み書きしない。
+
+## 既存トピック: `vrsns2-catalog-inbox`
+
+tc-storage の専用フォルダ「TC Space」に入っているファイルを、tc-vrsns2 のオブジェクトカタログ
+(配置可能アイテム)へ自動で取り込むためのトピック。`vrsns2-space-inbox` と向きが逆の
+tc-storage → tc-vrsns2 方向で、両トピックは対になっている。命名は `storage-drive-inbox`
+(tc-note → tc-storage のドライブ)と同じく消費側と着地先で行っている。
+
+- **書き手**: tc-storage(`src/app/appVrsns2CatalogOutbox.ts`)。「TC Space」フォルダの
+  スナップショットが変わるたびに(デバウンス後)、および起動時にも1回、
+  `publishShared("vrsns2-catalog-inbox", "", meta)` を呼ぶ。`cid` は他のインボックス系
+  トピックと同じく常に `""` 固定で、各アイテムは `meta.items` にインラインで持つ
+  ローリングリストとして、`storage-drive-inbox` と同じく直近 `MAX_INBOX_ITEMS`(50件)までを
+  毎回まるごと再発行する(差分ではない)。
+
+  ```ts
+  interface Vrsns2CatalogInboxMeta {
+    v: 1
+    items: {
+      id: string       // tc-storage の fileId。安定ID(内容が変わっても同じ)。cid ではない
+      name: string      // ファイル名(拡張子込み)
+      cid: string       // 暗号化済みバイト列の mistlib storage_add CID
+      key: string        // Base64。このアイテム専用の使い捨てAES-256-GCM鍵材料
+      iv: string          // Base64。96-bit AES-GCM IV
+      mimeType: string   // 平文のMIME
+      size: number        // 平文のバイト長
+      checksum: string    // 平文のSHA-256 hex。復号後の検証用
+      updatedAt: string   // ISO 8601
+    }[]
+  }
+  ```
+
+- **設計判断(使い捨て鍵で暗号化する)**: 上の `vrsns2-space-inbox` は暗号化しない
+  (送り手のtc-vrsns2が、ルーム共有のため配置オブジェクトを既に平文のまま同一オリジン共有の
+  mistlibコンテンツストアへ保存済みで、CIDをバスに乗せても新たな露出を生まないため)。
+  このトピックは逆で、tc-storageが保管するファイルはフォルダ単位の鍵で暗号化されて保管されて
+  おり、その平文はtc-storageの外に出たことがない。これをそのままバスに乗せると新規の露出に
+  なるため、`storage-drive-inbox`/`town-backup` と同じ「アイテムごとの使い捨てAES-256-GCM鍵」
+  方式を採る: 送り手が平文をこのアイテム専用の使い捨て鍵で暗号化し、ciphertextのみを
+  `storage_add` してCID化、生鍵とIVは `meta.items[]` にそのままインラインで乗せる。「設計方針」の
+  「署名なし・同一オリジンを信頼境界とする」とおり、バスがlocalStorage/BroadcastChannelという
+  同一オリジン限定の経路であるため鍵はオリジン外に出ない。コンテンツストアに入るのは暗号文だけ。
+- **発行側のキャッシュ(再暗号化を避ける)**: `town-backup` の変更検知と同様の理由で、
+  同じファイルを発行のたびに暗号化し直すと毎回新しいCIDが生まれ、受け手が同じ内容を
+  何度も取り込んでしまう。tc-storageは `{ fileId -> { checksum, cid, key, iv } }` を
+  `tc-storage-vrsns2-catalog-published-v1` に記録し、平文チェックサムが変わっていない限り
+  前回のcid/鍵をそのまま再利用する。
+- **読み手**: tc-vrsns2(`src/interop/spaceInbox.ts` の `startCatalogInbox`)。起動時に
+  `readShared("vrsns2-catalog-inbox")` を読み、以後 `subscribeShared` で購読する。各アイテムを
+  `storage_get(cid)` → AES-GCM復号 → SHA-256チェックサム照合の順に処理し、一致した平文だけを
+  `addForeignToCatalog` でカタログへ取り込む(`localUploadBytes` 経由の `addToCatalog` は
+  使わない — そちらは「人間が自分のディスクから選んだ」ことの表明であり、バス越しに届いた
+  バイト列に付けるべきブランドではないため)。取込状態は
+  `tc-vrsns2:space-inbox:imported:v1` に記録する。
+- **エコーループ防止(二重の防御)**: tc-storageの「TC Space」フォルダには、tc-vrsns2から
+  `vrsns2-space-inbox` 経由で来たファイルが既に入っている。それをそのまま送り返すと
+  無限ループになるため、二重に防ぐ。
+  1. tc-storage側: `tc-storage-vrsns2-space-imported-v1`(`vrsns2-space-inbox` の取込状態。
+     `{ v: 1, entries: Record<id, { cid, fileId }> }`)に載っている `fileId` のファイルは
+     publish対象から除外する。「vrsns2から来たものはvrsns2へ返さない」。
+  2. tc-vrsns2側: このトピックで取り込んだアイテムは `origin: 'foreign'` になるため、
+     `vrsns2-space-inbox` を発行する `publishSpaceSnapshot()` がforeignを除外する既存ルール
+     により再送されない。新しいコードは不要で、既存の除外ルールに乗るだけでよい。
+- **編集と削除の伝播について**: `id` はfileId(安定ID)なので、同じidで `cid`(≒checksum)が
+  変われば「内容が更新された」と分かる。ただし `vrsns2-space-inbox` と同じく、取り込み済み
+  アイテムのin-place置換(再取り込み)は行わない — 一度取り込んだidは二度と再取り込みしない。
+  削除も他のインボックス系トピックと同様に伝播しない: 次回発行からエントリが外れるだけで、
+  tc-vrsns2側の既存コピーはそのまま残る。
+- **取込失敗の扱い(一時的 vs 恒久的)**: `storage-drive-inbox` と同じ分類。一時的な失敗
+  (mistモジュールのロード失敗、`storage_get` の失敗など、再試行すれば成功しうるもの)は
+  取込済みマークをつけず、次回のrepublish/購読で再試行する。恒久的な失敗(復号エラー、
+  チェックサム不一致、`detectPlaceable` が配置可能と判定できない形式、サイズ上限超過)は、
+  ciphertextとチェックサムが発行時点で固定されており再試行しても結果が変わらないため、
+  恒久的に取込済み扱いとしてマークし、以後の再発行では無視する。
+- **配置時の平文公開について**: tc-vrsns2が取り込んだアイテムは暗号化vaultに格納され、
+  カタログ上はforeign扱いのままである。同期しただけでは平文は公開されない — 平文が公開
+  されるのは、ユーザーがそのアイテムをルームへ実際に配置した時点で初めて(P2Pルームの他の
+  参加者がバイト列を受け取る必要があるため)である。
+- **クロスアプリ書き込みについて**: 他のインボックス系トピックと同様、tc-vrsns2の
+  カタログ(`tc-vrsns2:catalog:*`)へはtc-vrsns2自身が書き込む。tc-storageはバス経由で
+  アイテムを渡すだけで、tc-vrsns2の他のlocalStorageキーを直接読み書きしない。
+
 ## 既存トピック: `pdf-viewer-inbox`
 
 tc-storage のファイルプレビューから「tc-pdf-viewer で開く」を選んだファイルを、tc-pdf-viewer の
@@ -617,7 +813,7 @@ tc-note 側は `src/lib/noteInbox.ts` が消費する(冪等キー `tc-note-inbo
   無視する。ライブラリへの追加(`savePdf()`)自体が失敗した場合(storage_add/ネットワーク
   障害など)も取込済みマークをつけず、次回再試行する。
 - **インボックスパターンについて**: tc-storage → 他アプリ方向のファイルハンドオフとしては、
-  `storage-drive-inbox`/`note-doc-index`/`town-backup`/`books-backup` の「他アプリ →
+  `storage-drive-inbox`/`note-doc-index`/`town-backup`/`books-backup`/`papers-backup` の「他アプリ →
   tc-storage」方向と逆になる、初めての「tc-storage → 他アプリ」方向のインボックス。使い捨て鍵
   暗号化・ローリングリスト・冪等ID記録という設計はすべて既存インボックス系トピックと共通の
   interop v2 標準形であり、新規インボックストピックを追加する際のテンプレートとして

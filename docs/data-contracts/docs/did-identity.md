@@ -1,6 +1,6 @@
 # DID identity の統一仕様
 
-tc-storage / tc-chat / tc-vrm-viewer / tc-news / tc-vrsns2 が共有する DID(did:key, Ed25519)を、単一の identity に
+tc-storage / tc-chat / tc-vrm-viewer / tc-news / tc-vrsns2 / tc-linkai が共有する DID(did:key, Ed25519)を、単一の identity に
 収束させるための仕様。[docs/keys/tc-storage.md](keys/tc-storage.md) の「DID identity 実装の
 重複」で指摘していた不統一は、この共有キー方式によって解消されている。
 
@@ -35,10 +35,11 @@ type DidIdentity = {
 | tc-vrm-viewer | `tc-vrm-viewer-did-identity-v1` |
 | tc-news | `tc-news-did-identity-v1` |
 | tc-vrsns2 | `tc-vrsns2-did-identity-v1` |
+| tc-linkai | `tc-linkai-did-identity-v1` |
 
 ## 優先順位ポリシー(アプリ間で非対称)
 
-5アプリの照合ロジックは同一ではない。**tc-storage だけがローカル優先**で、他は共有優先。
+6アプリの照合ロジックは同一ではない。**tc-storage だけがローカル優先**で、他は共有優先。
 
 - **tc-storage**(`src/crypto/sharedDidIdentity.ts` の `reconcileSharedDidIdentity`):
   ローカルミラーが正。ローカルが存在すればそれを返し、共有ストアと食い違う(または空)場合は
@@ -74,10 +75,21 @@ type DidIdentity = {
   同様、identity 永続化は mistlib の OPFS ストレージ(CID)に委譲し、localStorage は CID
   ポインタとローカルミラーのみを持つ。
 
+- **tc-linkai**(`src/profile/didIdentity.ts` の `ensureSharedDidIdentity`): tc-vrm-viewer
+  と同じ「共有ストアが正」方針。共有ストアにあればそれを採用してローカルミラー
+  (`tc-linkai-did-identity-v1`)を更新する。解決できなければ、自アプリのローカルミラー→
+  `tc-storage-did-identity-v1` → `tc-chat-did-identity-v1` → `tc-vrm-viewer-did-identity-v1` →
+  `tc-news-did-identity-v1` → `tc-vrsns2-did-identity-v1` の順にマイグレーションを試み、
+  それも無ければ新規生成する。結果を利用可能な共有ストア・ローカルミラーへ保存する。
+  バックエンドは `src/profile/sharedStorage.ts` の mistlib `storage_add('tc-shared', bytes)` /
+  `storage_get(cid)`。実 mistlib transport 使用時のみ接続し、オフライン/ローカルテスト
+  transport では localStorage のみで解決する。起動時の解決はバックグラウンドの
+  ベストエフォート処理であり、起動完了を待たせない。
+
 ### 収束の結果
 
 tc-storage は自分のローカル identity を正として共有ストアへ書き戻す唯一のアプリであり、
-tc-chat・tc-vrm-viewer・tc-news・tc-vrsns2 は共有ストアを正として自分のローカルを上書きする。したがって
+tc-chat・tc-vrm-viewer・tc-news・tc-vrsns2・tc-linkai は共有ストアを正として自分のローカルを上書きする。したがって
 **定常状態では全アプリが tc-storage の DID に収束する**(tc-storage が最初に起動して
 共有ストアへ書き込むか、他アプリが先に生成した identity を tc-storage が後から自分の
 ローカルで上書きするかに関わらず、最終的には tc-storage のローカル identity が優先される)。
@@ -88,6 +100,28 @@ tc-chat・tc-vrm-viewer・tc-news・tc-vrsns2 は共有ストアを正として�
   (`tc-storage-did-identity-v1` は起動同期パスの都合上ローカル優先が必須)。
 - **tc-chat / tc-vrm-viewer / tc-news / tc-vrsns2**: 共有 DID をそのままアイデンティティ
   として使い、ローカルはあくまでミラー/フォールバック。
+
+- **tc-linkai**: P2P ピアの DID 所有証明に使う。各ピアは自分の Ed25519 鍵で以下の
+  文字列を UTF-8 エンコードして署名する(`\n` は LF、末尾改行なし):
+
+  `tc-linkai/peer-did/v1\n<room>\n<peerId>`
+
+  `<room>` は現在のルーム、`<peerId>` は署名者自身の transport peer id。
+  `profile` チャンネルのメッセージへ任意フィールド `did`(Ed25519 の `did:key`)と
+  `didSig`(64バイトの署名をパディングなし base64url で表した86文字、`[A-Za-z0-9_-]`)
+  を追加する。受信側は、メッセージ内の自己申告 ID ではなく **transport が通知した送信元
+  peer id と現在のルーム**で同じペイロードを再構成し、`did` の公開鍵で検証する。
+  ルームと peer id は空でない128文字以下の文字列、`did` は128文字以下の有効な
+  Ed25519 `did:key`、`didSig` は上記形式であることを検査する。両フィールドが揃い
+  署名検証に成功した場合にのみ `RemotePlayer.did` を信頼し、欠落・不正・検証失敗では
+  DID を採用しない。
+  - **パーティ再接続**: 切断したメンバーを10分間(`PARTY_AWAY_MS = 600_000`)保持し、
+    新しい peer id で戻った際は、以前のメンバーの検証済み DID と一致した場合にのみ
+    リーダーが再参加を許可する。ローカルの `tc-linkai:party-resume:<room>` は
+    再参加の同意ヒントであり、DID 所有証明の代わりにはならない。
+  - **フレンド**: 検証済み DID で照合し、旧 uid のみのエントリは初めて検証済み DID を
+    確認した時点でその DID に紐付ける。保存キーは
+    `tc-linkai:friends-v1`。キーの形状は [keys/tc-linkai.md](keys/tc-linkai.md) を参照。
 
 ## 照合の失敗耐性
 
@@ -102,8 +136,13 @@ tc-chat・tc-vrm-viewer・tc-news・tc-vrsns2 は共有ストアを正として�
 - tc-vrm-viewer: `src/profile/didIdentity.ts`(`ensureSharedDidIdentity`、参照実装)
 - tc-news: `src/crypto/didIdentity.ts`(`ensureSharedDidIdentity`)
 - tc-vrsns2: `src/profile/didIdentity.ts`(`ensureSharedDidIdentity`)
+- tc-linkai: `src/profile/didIdentity.ts`(`ensureSharedDidIdentity`)、`src/profile/cryptoEncoding.ts`、
+  `src/profile/sharedStorage.ts`(`getSharedStorageBackend`)、`src/profile/peerDid.ts`
+  (`peerDidPayload`/`signPeerDid`/`verifyPeerDid`)、`src/play/PlayRuntime.ts`(`resolvePeerDid`)、
+  `src/play/socialController.ts`(`setRemoteProfile`)、`src/net/party/PartyManager.ts`
+  (`rejoin`/`PARTY_AWAY_MS`)、`src/profile/friends.ts`・`src/play/friendController.ts`
 
-Ed25519/did:key の暗号処理自体(鍵生成・base58btc エンコード・署名/検証)は5アプリとも
+Ed25519/did:key の暗号処理自体(鍵生成・base58btc エンコード・署名/検証)は6アプリとも
 tc-storage の実装を verbatim コピーしたもの([docs/keys/tc-storage.md](keys/tc-storage.md) 参照)。
 
 ## 限界: オリジン境界を越えられない

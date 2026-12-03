@@ -9,7 +9,7 @@ mistlib 使用: あり(`tc-storage/src/storage/mistStorage.ts` ほか、`storage
 | `tc-storage-node-id-v1` | `string` | tc-storage | tc-storage | tc-storage/src/storage/localSettings.ts:39,68-73 |
 | `tc-storage-did-identity-v1` | DID identity レコード(下記)、ローカル優先のミラーキー | tc-storage | tc-storage | tc-storage/src/crypto/didIdentity.ts:17 |
 | `tc-shared-did-identity-cid-v1` | `string`(共有 identity レコードの mistlib CID) | tc-storage(ローカルが正の場合に書き戻す), tc-chat, tc-vrm-viewer, tc-news, tc-vrsns2 | tc-storage, tc-chat, tc-vrm-viewer, tc-news, tc-vrsns2 | tc-storage/src/crypto/sharedDidIdentity.ts:32。詳細は [../did-identity.md](../did-identity.md) |
-| `tc-storage-snapshot-v1` | `StorageSnapshot` | tc-storage | tc-storage, **tc-chat, tc-vrsns2 (クロスアプリ読み取り専用)** | tc-storage/src/storage/localSnapshot.ts:4; tc-chat/src/interop/tcStorageFiles.ts:42,68-101; tc-vrsns2/src/interop/tcStorageFiles.ts:46 |
+| `tc-storage-snapshot-v1` | `StorageSnapshot` | tc-storage | tc-storage, **tc-chat (クロスアプリ読み取り専用)** | tc-storage/src/storage/localSnapshot.ts:4; tc-chat/src/interop/tcStorageFiles.ts:42,68-101 |
 | `tc-storage-folder-access-modes-v1` | フォルダアクセスモード `Record<string, mode>` | tc-storage | tc-storage | tc-storage/src/folder/folderAccess.ts:3 |
 | `tc-storage-folder-keys-v1` | フォルダ暗号鍵 `Record<string, string>` | tc-storage | tc-storage | tc-storage/src/crypto/folderKeys.ts:5 |
 | `tc-storage-file-share-keys-v1` | ファイル共有鍵 `Record<string, string>` | tc-storage | tc-storage | tc-storage/src/crypto/fileShareKeys.ts:4 |
@@ -26,7 +26,13 @@ mistlib 使用: あり(`tc-storage/src/storage/mistStorage.ts` ほか、`storage
 | `tc-storage-town-backup-imported-v1` | `{ v: 1, entries: Record<id, { checksum: string; fileId: string }> }` | tc-storage | tc-storage | tc-storage/src/app/appTownBackupInbox.ts。共有バス `town-backup`(tc-town 発行)から取り込んだバックアップの冪等化用(id `tc-town-backup` 固定、checksum/ファイルID対応で「生きているコピーは常に1つ」を維持)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md) |
 | `tc-shared-books-backup-v1` | `SharedRecord`(`meta` は `BooksBackupMeta`。詳細は [../SHARED_BUS.md](../SHARED_BUS.md)) | tc-books | **tc-storage(クロスアプリ読み取り)** | tc-storage/src/app/appBooksBackupInbox.ts。共有バスの真の共有キー(アプリ名プレフィックスなし)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md) の `books-backup` トピック |
 | `tc-storage-books-backup-imported-v1` | `{ v: 1, entries: Record<id, { checksum: string; fileId: string }> }` | tc-storage | tc-storage | tc-storage/src/app/appBooksBackupInbox.ts。共有バス `books-backup`(tc-books 発行)から取り込んだバックアップの冪等化用(id `tc-books-backup` 固定、checksum/ファイルID対応で「生きているコピーは常に1つ」を維持)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md) |
+| `tc-shared-papers-backup-v1` | `SharedRecord`(`meta` は `PapersBackupMeta`。詳細は [../SHARED_BUS.md](../SHARED_BUS.md)) | tc-papers | **tc-storage(クロスアプリ読み取り)** | tc-storage/src/app/appPapersBackupInbox.ts。共有バスの真の共有キー(アプリ名プレフィックスなし)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md) の `papers-backup` トピック |
+| `tc-storage-papers-backup-imported-v1` | `{ v: 1, entries: Record<id, { checksum: string; fileId: string }> }` | tc-storage | tc-storage | tc-storage/src/app/appPapersBackupInbox.ts。共有バス `papers-backup`(tc-papers 発行)から取り込んだバックアップの冪等化用(id `tc-papers-backup` 固定、checksum/ファイルID対応で「生きているコピーは常に1つ」を維持)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md) |
 | `tc-shared-pdf-viewer-inbox-v1` | `SharedRecord`(`meta.items` は `FileHandoffItem[]`。詳細は [../SHARED_BUS.md](../SHARED_BUS.md)) | **tc-storage** | tc-pdf-viewer(クロスアプリ読み取り) | tc-storage/src/storage/fileHandoff.ts:16-21,94-129(`publishFileHandoff`); tc-storage/src/app/appFileHandoffActions.ts:24-37(`sendFileToApp`)。共有バスの真の共有キー(アプリ名プレフィックスなし)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md) の `pdf-viewer-inbox` トピック |
+| `tc-shared-vrsns2-space-inbox-v1` | `SharedRecord`(`meta.items` は `SpaceInboxItem[]`(id/name/category/cid/mimeType/updatedAt)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md)) | tc-vrsns2 | **tc-storage(クロスアプリ読み取り)** | tc-vrsns2/src/interop/tcSpace.ts(`syncTcSpace`); tc-storage/src/app/appVrsns2SpaceInbox.ts。共有バスの真の共有キー(アプリ名プレフィックスなし)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md) の `vrsns2-space-inbox` トピック |
+| `tc-storage-vrsns2-space-imported-v1` | `{ v: 1, entries: Record<id, { cid: string; fileId: string }> }`(上限1000件) | tc-storage | tc-storage | tc-storage/src/app/appVrsns2SpaceInbox.ts。共有バス `vrsns2-space-inbox`(tc-vrsns2 発行)から取り込んだカタログ項目の冪等化用(id === cid のため内容一致で重複排除)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md) |
+| `tc-shared-vrsns2-catalog-inbox-v1` | `SharedRecord`(`meta.items` は `CatalogInboxItem[]`(id/name/cid/key/iv/mimeType/size/checksum/updatedAt)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md)) | **tc-storage** | tc-vrsns2(クロスアプリ読み取り) | tc-storage/src/app/appVrsns2CatalogOutbox.ts; tc-vrsns2/src/interop/spaceInbox.ts。共有バスの真の共有キー(アプリ名プレフィックスなし)。「TC Space」フォルダのスナップショットが変わるたび(デバウンス後)と起動時に1回、`vrsns2-space-inbox` から来たファイル(fileId)を除外した上で発行する(`vrsns2-space-inbox` と対になる受信トピック)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md) の `vrsns2-catalog-inbox` トピック |
+| `tc-storage-vrsns2-catalog-published-v1` | `{ v: 1, entries: Record<fileId, { checksum: string; cid: string; key: string; iv: string }> }`(上限1000件) | tc-storage | tc-storage | tc-storage/src/app/appVrsns2CatalogOutbox.ts(`publishedStateKey`)。`vrsns2-catalog-inbox` 発行のキャッシュ — 平文チェックサムが変わらない限り前回の使い捨て鍵・IV・暗号文CIDをそのまま再利用し、毎回の再暗号化(毎回の新CID)による受け手側の重複取り込みを防ぐ。詳細は [../SHARED_BUS.md](../SHARED_BUS.md) |
 
 ## AppSettings
 
@@ -109,6 +115,16 @@ type PublicDidIdentity = {
   記録して冪等化する。一時的な解決失敗(mistロード・`storage_get`失敗)は取込済みマークを
   つけず再試行、恒久的な失敗(復号エラー・チェックサム不一致)は恒久的に取込済み扱いとする
   (`town-backup` と同じ分類)。契約詳細は [../SHARED_BUS.md](../SHARED_BUS.md)。
+- **クロスアプリ受信(papers-backup)**: 共有バスの `papers-backup` トピック(tc-papers発行)を
+  購読し、`src/app/appPapersBackupInbox.ts` が tc-papers のレビューデータバックアップ
+  (`tc-papers-backup.json`)をルート直下の専用フォルダ「TC Papers」へ取り込む。安定ID
+  `tc-papers-backup` に対し「生きているコピーは常に1つ」を維持し、同じIDが新しいchecksum/CIDで
+  再発行されれば前回ファイルを置き換える。`books-backup` と同様、各アイテムは tc-papers 側で
+  使い捨てAES-256-GCM鍵により暗号化された状態で届くため、`storage_get` 後に復号・SHA-256
+  チェックサム照合してから取り込む。取込済み状態は `tc-storage-papers-backup-imported-v1`
+  (id→checksum/fileId対応)に記録して冪等化する。一時的な解決失敗(mistロード・`storage_get`
+  失敗)は取込済みマークをつけず再試行、恒久的な失敗(復号エラー・チェックサム不一致)は恒久的に
+  取込済み扱いとする(`books-backup` と同じ分類)。契約詳細は [../SHARED_BUS.md](../SHARED_BUS.md)。
 - **クロスアプリ送信(pdf-viewer-inbox)**: `src/storage/fileHandoff.ts` の
   `publishFileHandoff`(`src/app/appFileHandoffActions.ts` の `sendFileToApp` から、ファイル
   プレビューの「送信」操作で明示的に呼ばれる)が、ファイルを使い捨てAES-256-GCM鍵で暗号化して
@@ -120,9 +136,26 @@ type PublicDidIdentity = {
   トピックも同一ワイヤ形式で発行し、tc-note の `src/lib/noteInbox.ts` が読み手(冪等キー
   `tc-note-inbox-imported-v1`)。契約詳細は [../SHARED_BUS.md](../SHARED_BUS.md) の
   「既存トピック: `pdf-viewer-inbox`」を参照(`note-inbox` は読み替えで同契約)。
+- **クロスアプリ受信(vrsns2-space-inbox)**: 共有バスの `vrsns2-space-inbox` トピック
+  (tc-vrsns2発行)を購読し、`src/app/appVrsns2SpaceInbox.ts` がカタログの各項目(アバター/
+  ワールド/配置オブジェクト)を平文バイト列として `storage_get` で取得し、ルート直下の専用
+  フォルダ「TC Space」へ mimeType 由来の拡張子を付けたファイルとして取り込む。id === cid の
+  ため in-place 置換は行わず、編集(新CID)は別ファイルとして取り込む。取込済み状態は
+  `tc-storage-vrsns2-space-imported-v1`(上限1000件)に記録して冪等化し、一時的な解決失敗
+  (mistロード・`storage_get`失敗)は取込済みマークをつけず再試行する。チェックサム照合が
+  存在しないため恒久的失敗の区分はない(`note-doc-index` と同じ)。契約詳細は
+  [../SHARED_BUS.md](../SHARED_BUS.md)。
+- **クロスアプリ発行(vrsns2-catalog-inbox)**: 上の受信と対になる送り方向。フォルダ
+  「TC Space」の内容を `src/app/appVrsns2CatalogOutbox.ts` が `vrsns2-catalog-inbox` トピック
+  へ発行する(フォルダスナップショット変化のデバウンス後と起動時に1回)。このアプリは全
+  ファイルをフォルダ鍵で暗号化して保管しており他アプリに平文を渡せないため、各アイテムを
+  アイテム専用の使い捨てAES-256-GCM鍵で暗号化した上で `storage_add` し、生鍵+IV を
+  `meta.items[]` にインラインで載せる。同一内容の再発行は `tc-storage-vrsns2-catalog-published-v1`
+  のキャッシュにより同一の暗号文CID・鍵を使い回す(再暗号化による毎回の新CIDを防ぐ)。
+  `vrsns2-space-inbox` から取り込んだファイル(fileId)は発行対象から除外する
+  (「vrsns2から来たものはvrsns2へ返さない」)。契約詳細は [../SHARED_BUS.md](../SHARED_BUS.md)。
 - **`tc-storage-snapshot-v1` の直接クロスアプリ読み取り**: tc-chat がドロップ済みファイルを
   CID 添付できるよう、`tc-chat/src/interop/tcStorageFiles.ts` がこのキーを `getItem` で
   直接読む(読み取り専用、tc-chat は一切書き込まない)。ソフトデリート済み・未アップロード
   (`lastCid`/`lastShareCid` 無し)のファイルは除外し、実際に添付するのは `lastCid` の
-  mistlib CID であって、スナップショットの内容そのものではない。tc-vrsns2 も同型の
-  `tc-vrsns2/src/interop/tcStorageFiles.ts` で同じ読み取り専用アクセスを行う。
+  mistlib CID であって、スナップショットの内容そのものではない。

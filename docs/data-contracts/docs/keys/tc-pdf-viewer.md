@@ -7,7 +7,7 @@ mistlib 使用: あり(`tc-pdf-viewer/src/lib/mistlib/`、`storage_add`/`storage
 
 | キー | スキーマ | 書き手 | 読み手 | 出典 |
 |---|---|---|---|---|
-| `mist_files_index` | `{ name, cid, folder, createdAt, updatedAt }[]` | tc-pdf-viewer | tc-pdf-viewer | tc-pdf-viewer/src/services/storage.js:9-24 |
+| `mist_files_index` | `{ name, cid, folder, createdAt, updatedAt }[]` | tc-pdf-viewer | tc-pdf-viewer, **tc-papers (クロスアプリ読み取り)** | tc-pdf-viewer/src/services/storage.js:9-24。tc-papers は `src/lib/pdfViewerLibrary.ts` で一覧を防御的にパースし(`name`/`cid` が文字列でないエントリは捨てる)、本体を `storage_get(cid)` で読んで自分の IndexedDB へコピーする。書き込みはしない |
 | `mist_custom_folders` | `string[]`(フォルダ名の配列。ユーザーが手動追加した空フォルダを保持するリストで、`mist_files_index` の各エントリの `folder` 由来のフォルダ名と合算して表示する) | tc-pdf-viewer | tc-pdf-viewer | tc-pdf-viewer/src/components/sidebar/sidebarUtils.js:79-82; App.jsx:181-186 |
 | `mist_ocr_markdown_index` | `Record<pdfName, string \| { content: string } \| { cid: string, updatedAt: number, summary?: string, summaryUpdatedAt?: number }>`(ファイル名→本文。3形式が dual-read 対象で混在する。詳細は下記特記事項) | tc-pdf-viewer | tc-pdf-viewer, **tc-note (クロスアプリ読み取り)** | tc-pdf-viewer/src/services/storage.js:26-32,220-234,236-257 |
 | `mist_translated_markdown_index` | `Record<pdfName, Record<lang, string \| { content: string } \| { cid: string, updatedAt: number }>>`(ファイル名→言語→本文。`mist_ocr_markdown_index` と同じ3形式が dual-read 対象で混在する) | tc-pdf-viewer | tc-pdf-viewer, **tc-note (クロスアプリ読み取り)** | tc-pdf-viewer/src/services/storage.js:71-79,282-299,301-322 |

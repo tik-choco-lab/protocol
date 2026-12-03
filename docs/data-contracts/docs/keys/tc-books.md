@@ -4,11 +4,11 @@
 
 | キー | スキーマ | 書き手 | 読み手 | 出典 |
 |---|---|---|---|---|
-| `tc-books:journal-v1` | 仕訳一覧 | tc-books | tc-books | tc-books本体(他worker実装中) |
-| `tc-books:accounts-v1` | 勘定科目一覧 | tc-books | tc-books | tc-books本体(他worker実装中) |
-| `tc-books:settings-v1` | アプリ設定 | tc-books | tc-books | tc-books本体(他worker実装中) |
-| `tc-books:theme` | テーマ設定 | tc-books | tc-books | tc-books本体(他worker実装中) |
-| `tc-books:node-id` | mistlib ノードID | tc-books | tc-books | tc-books本体(他worker実装中) |
+| `tc-books:journal-v1` | 仕訳一覧 | tc-books | tc-books | tc-books本体 |
+| `tc-books:accounts-v1` | 勘定科目一覧 | tc-books | tc-books | tc-books本体 |
+| `tc-books:settings-v1` | アプリ設定 | tc-books | tc-books | tc-books本体 |
+| `tc-books:theme` | テーマ設定 | tc-books | tc-books | tc-books本体 |
+| `tc-books:node-id` | mistlib ノードID | tc-books | tc-books | tc-books本体 |
 | `tc-books:backup-publish-state-v1` | `{ v: 1; signature: string }`(バックアップバンドルの内容シグネチャ。タイムスタンプ相当を除いたSHA-256) | tc-books | tc-books | `books-backup` トピックの発行側変更検知用(無限churn防止)。契約対象外のアプリローカルキー |
 | `tc-shared-books-backup-v1` | `SharedRecord`(`meta` は `BooksBackupMeta`。詳細は [../SHARED_BUS.md](../SHARED_BUS.md)) | tc-books | **tc-storage(クロスアプリ読み取り)** | 共有バスの真の共有キー(アプリ名プレフィックスなし)。詳細は [../SHARED_BUS.md](../SHARED_BUS.md) の `books-backup` トピック |
 
@@ -32,5 +32,5 @@ BroadcastChannel `tc-shared-bus-v1`)を vendor コピーしている(`tc-books/s
 ## 特記事項
 
 - 本ドキュメントは tc-books のエコシステム契約登録(sharedBus / app-manifest / llm-config
-  参加)のみを対象としており、tc-books アプリ本体の実装は別workerが進行中。ローカル専用キーの
-  詳細スキーマ(仕訳・勘定科目の型など)はtc-books本体の実装確定後に追記すること。
+  参加)のみを対象とする。ローカル専用キーの詳細スキーマ(仕訳・勘定科目の型など)は
+  tc-books本体の実装確定後に追記する。
