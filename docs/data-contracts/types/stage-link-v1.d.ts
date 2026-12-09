@@ -88,9 +88,12 @@ export type AvatarCommand =
 
 /** `GET /avatar/state` の本文。 */
 export interface AvatarState {
-  /** アバターを描画しているものがあるか(`X-Avatar-Connected` と同じ) */
+  /** アバターの行を鳴らすもの(アバターの部品)がつながっているか(`X-Avatar-Connected` と同じ) */
   connected: boolean;
   speaking: boolean;
-  /** 話している、または最後に話した行。まだ何も話していなければなし */
+  /**
+   * 話している、または最後に話した行。まだ何も話していなければなし。
+   * 最後に話した行と同じ ID の行を受け取り、まだ話し始めていない間もなし(SHOULD)。
+   */
   lineId?: LineId;
 }

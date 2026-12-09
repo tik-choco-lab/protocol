@@ -64,7 +64,8 @@
 - 同じ ID は同じ本文に限る。戻って同じ行を言い直すときは同じ ID でよい。
   舞台は ID の一意性を前提にしない。
 - 推奨の作り方: `<itemId>-<index>`(`itemId` はスライド等の ID、`index` は 0 始まりの行番号)。
-  64 文字を超えるなら `itemId` の末尾を残す。tc-presenter は `itemId.slice(-36) + "-" + index`。
+  64 文字を超えるなら `itemId` の末尾を残す。tc-presenter は `itemId.slice(-36) + "-" + index` で、
+  形式に合わない文字は `_` に置き換える。
 
 ## A. 舞台が受け付ける口(必須)
 
@@ -118,9 +119,13 @@
   合成できないときは、本文の長さに合わせて口だけを動かしてよい (MAY)。
 - 行は受け取った順に 1 つずつ話す。`stop` は話している行と待っている行をすべて捨てる。
 - 舞台は、ほかのプログラムから受けた行を自分で字幕(`/subtitle` の系統)に加えてはならない
-  (MUST NOT)。字幕が要るなら進行役が `POST /subtitle` で送る。アバターの吹き出し表示は
-  舞台の演出設定で、字幕と併用すると同じ文が 2 か所に出る(利用者がどちらかにする)。
-- `X-Avatar-Connected: false` は「アバターを描画しているものがない」。進行役はその行を
+  (MUST NOT)。字幕が要るなら進行役が `POST /subtitle` で送る。
+- アバターの吹き出し(アバターの近くに出す本文)は舞台の演出設定。字幕を表示している間は、
+  字幕と同じ `id` の行を吹き出しに出さないことで、同じ文が 2 か所に出るのを避けてよい (MAY)。
+  tc-streaming はそうする(字幕の部品がなければ吹き出しに出る)。
+- 1 つの行の音は 1 回だけ鳴らす。舞台の中でアバターの部品が複数つながっていても同じ (SHOULD)。
+- `X-Avatar-Connected` は「アバターの行を鳴らすもの(アバターの部品)が舞台につながっているか」。
+  絵を描けているか(モデルを読み込めたか)は問わない。`false` なら進行役はその行を
   アバターに任せず、自分で鳴らす。その行の完了を舞台で待ってはならない (MUST NOT)。
 - `X-Avatar-Connected: true` で、進行役が `audioBase64` を付けたなら、舞台がその行を
   鳴らす。進行役は自分のページで同じ音を鳴らさない(二重再生を防ぐ)。
@@ -134,12 +139,14 @@
 
 | 項目 | 意味 |
 | --- | --- |
-| `connected` | アバターを描画しているものがあるか(`X-Avatar-Connected` と同じ) |
+| `connected` | アバターの行を鳴らすものがつながっているか(`X-Avatar-Connected` と同じ) |
 | `speaking` | いま話しているか |
 | `lineId` | 話している、または最後に話した行。まだ何も話していなければ省く |
 
 前の行を話している間や、合成を待っている間は、`lineId` は前の行のままになる。
-アバターが消えたら `speaking` は `false` になる。
+ただし、最後に話した行と同じ `lineId` の行を受け取り、まだ話し始めていない間は、`lineId` を
+省く (SHOULD)。戻って同じ行を言い直すときに、前の同じ行の完了を新しい行の完了と取り違えないため。
+アバターが消えたら `speaking` は `false` になり、待っていた行は話されない。
 
 ## B. 進行役が公開する口(任意)
 
@@ -219,13 +226,17 @@ Server-Sent Events。`event:` がイベント名、`data:` が 1 行の JSON。
 
 ```sh
 tc-streaming start
-tc-presenter present <talk> --auto --speak --subtitles --avatar --port 4000 &
-tc-streaming source add web talk http://127.0.0.1:4000/
 tc-streaming source add overlay subtitle subtitle
 tc-streaming source add overlay avatar avatar
-tc-streaming output start record talk.mp4
+tc-presenter present <talk> --auto --speak --subtitles --avatar --port 4000 &
+tc-streaming output start record talk.mp4         # --auto はページが開かれたときに始まるので、録画を先に
+tc-streaming source add web talk http://127.0.0.1:4000/
+tc-streaming scene place talk --order back        # 後から足したソースは手前に重なる。ページを部品の後ろへ
 wait; tc-streaming output stop record
 ```
+
+最後の行を言い終える前に録画を止めないよう、`wait` の後に `GET /avatar/state` の
+`speaking: false` を待ってもよい(下の C)。
 
 ```text
 進行役 → GET  /health
@@ -242,27 +253,32 @@ wait; tc-streaming output stop record
 - 互換性のない変更のときだけ `tc-stage-link/2` にし、パスを分ける(例 `/v2/feed`)。
 - 項目・イベント・`type` の追加は v1 のまま。受け取る側は知らないものを無視する。
 
-## 実装との差異(2026-12-09、tc-presenter `d990189`+未コミット変更、tc-streaming `93fda1b`)
+## 実装との差異(2026-12-09、tc-presenter `1c70dbf`、tc-streaming `11a8164`)
 
-統合時に確認した、本書と実装の食い違い。直したら行を消す。
+本書と実装の食い違いと、本書で決めていない点。直したら行を消す。CLI だけで資料作成から録画・
+ローカル配信(SRT)まで動かし、MISTL のルームの `tts-auto` の実際の音声で確かめた結果による。
+統合時(tc-presenter `d990189`、tc-streaming `93fda1b`)に挙げた 6 点のうち、音声付きの行の再生、
+舞台の内部の口(`/state`)への依存、完了待ち、`line` の `lineId`、`Host`・`Origin` の確認の 5 点は解消した。
 
-1. **舞台: 音声付きの行が、読み上げ設定 off で捨てられる。** tc-streaming のオーバーレイは
-   `audioBase64` を `avatar set --voice`(既定 off)が on のときだけ再生する
-   (`src/avatar/player.ts` の `line.audioBase64 && isTtsEnabled()`)。本書 A の MUST に反する。
-   `93fda1b` で合成をやり直さないようにはなった(`commandQueue.ts`)が、再生側の条件は残る。
-2. **進行役: 舞台の内部の口を読んでいる。** 差異 1 の回避として、tc-presenter の未コミット
-   変更(`cli/streaming.ts` の `avatarHasVoice`)は tc-streaming の `GET /state` の
-   `avatar.tts.enabled` を読み、off なら音声を付けずに自分のページで鳴らす。本書「役割」の
-   MUST NOT に反する。差異 1 を舞台側で直し、この回避は外す。
-3. **進行役: 舞台の完了を待たない。** tc-presenter は自分の時間割で次へ進み、
-   `GET /avatar/state` を見ない。音声なしでは、舞台の口パク(1 文字 95 ms、0.8〜10 秒)と
-   進行役の読む速さ(既定 14 文字/秒)がずれ、最後の行が `ended` の約 0.5 秒後まで続いた。
-4. **進行役: `/feed` の `line` に `lineId` がない。**
-5. **舞台: `Host` を確かめず、全パスで `Access-Control-Allow-Origin: *`。** `/control` は
-   `Origin` 付きを拒否するが、`/subtitle`・`/avatar` は拒否しないため、開いた外部サイトが
-   字幕や音声付きの発話を差し込める。
-6. **舞台: 合成するかどうかが起動の仕方で変わる。** `/avatar` の行が舞台の読み上げの列に
+1. **進行役: 行の途中で次へ進むと `stop` が送られないことがある。** tc-presenter の
+   `cli/streaming.ts` は、話している行を出力先ごとに 1 つ(`speaking`)だけ覚え、`say` の最初に
+   消す。中断された行の `hush` より先に新しい行の `say` が動くと(`--speak` なし、または音声を
+   用意済みの行)、`hush` は何もしない。前の行はアバターに残って最後まで読まれ、字幕とスライドは
+   先に進む。A の「中断では `stop` を送る」に反する。`--speak` ありでも、次の行の合成が速ければ起こる。
+2. **舞台: 字幕が 6 秒で消える。** tc-streaming の字幕の部品(`src/SubtitleOverlay.tsx` の
+   `HIDE_AFTER_MS`)は、表示から 6 秒で行を消す。6 秒より長い行(実測 12.8 秒)では、話している
+   途中で字幕が消える。本書は表示の長さを決めていないが、A の「最新の 1 行だけを持ち、新しい `id` が
+   来たら置き換える」からは、行が置き換わるまで出し続けると読める。
+3. **舞台: 同じアバターの部品を 2 つ開くと音が 2 回鳴る。** A の「1 つの行の音は 1 回だけ鳴らす」
+   に反する。例: OBS の `/avatar` と `source add overlay avatar` を同時に使う。tc-streaming の
+   `docs/stage-link.md` には注意として書いてある。
+4. **舞台: 合成するかどうかが起動の仕方で変わる。** `/avatar` の音声のない行が舞台の読み上げの列に
    入るのは、`tc-streaming start` の機能(headless ランタイム)が準備できているときだけ。
-   ブラウザーのダッシュボードだけで動かしているときや機能の準備に失敗したときは
-   オーバーレイへ直接渡り、音声のない行は口パクになる(本書の MAY の範囲だが、
-   進行役からは区別できない)。
+   ブラウザーのダッシュボードだけで動かしているときや機能の準備に失敗したときは、口だけを動かす
+   (本書の MAY の範囲だが、進行役からは区別できない)。tc-streaming の `docs/stage-link.md` に書いてある。
+5. **本書で決めていない: 中断した行の字幕。** `stop` はアバターの行だけを止め、字幕を消す口はない。
+   tc-streaming では、中断した行の字幕が次の字幕が届くか 6 秒経つまで残る。戻ったときは、
+   表示中のスライドと違う行の字幕が出る。字幕を消す口を足すかどうかは未定(足すなら v1 のまま
+   追加できる)。
+6. **本書で決めていない: 音声のない行の字幕と声のずれ。** 進行役が音声を付けないとき、舞台は
+   行を受けてから合成するので、字幕が声より約 1 秒先に出る(tts-auto で実測)。
