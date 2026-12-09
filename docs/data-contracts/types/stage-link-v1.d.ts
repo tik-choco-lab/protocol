@@ -57,6 +57,10 @@ export type NarrationFeedEvent =
 
 // --- 舞台が受け付ける口(POST/PATCH /subtitle, POST /avatar, GET /avatar/state) ---
 
+/**
+ * 舞台は最新の 1 行だけを持つ。消すための口は v1 にない(空の text は 400)。
+ * いつ消すかは舞台が決める。アバターが同じ id の行を話している間は消さないべき(SHOULD)。
+ */
 export interface SubtitleLine {
   id: LineId;
   /** 1〜2000 文字 */
@@ -84,6 +88,7 @@ export type AvatarCommand =
   | { type: "motion"; name: string }
   | { type: "speaking"; active: boolean; lineId?: LineId }
   | { type: "mouth"; level: number }
+  /** 話している行と待っている行をすべて捨てる。舞台は話していた行の字幕を消してよい(MAY) */
   | { type: "stop" };
 
 /** `GET /avatar/state` の本文。 */
