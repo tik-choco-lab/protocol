@@ -62,6 +62,8 @@ tc-protocol はあくまで**仕様ドキュメントと参照用の型定義**�
   共有する VRMモデルライブラリ(IndexedDB `tc-vrm-viewer`/`models`)の仕様
 - [docs/signed-envelope-v2.md](docs/signed-envelope-v2.md) : mistseed / mistl 共通の正規 JSON・署名付き record / peer エンベロープ仕様
 - [docs/user-profile-v2.md](docs/user-profile-v2.md) : `tc:profile` (本人プロフィール) / `tc:avatar` (ルーム内 VRM アバター) の仕様
+- [docs/local-narration.md](docs/local-narration.md) : 同じマシン上の進行役(tc-presenter 等)と
+  合成役(tc-streaming 等)が進行・字幕・読み上げ完了を受け渡す loopback HTTP 契約
 - [docs/vrm-avatar-v1.md](docs/vrm-avatar-v1.md) : TCAV 暗号化 VRM と後継の共有ライブラリ(IndexedDB `tc-vrm-library`)の仕様
 - [test-vectors/](test-vectors/README.md) : TypeScript / Rust 共通の再現可能な JSON テストベクターと生成方法
 - [reference/](reference/) : sharedBus/appManifest/llmConfig/mistSignaling の正本(参照実装)。

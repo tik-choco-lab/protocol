@@ -51,6 +51,12 @@
       "summary": "LLM/TTS/STT の接続設定(エンドポイント・APIキー)を、同一オリジンで動く tik-choco ファミリー全アプリで一度だけ設定すれば済むようにするための、軽量・依存なしの契約。 did-identity.md が採用している「共有キー」方式(アプリ名プレフィックスなし、 参加アプリ全員が読み書きする co-owned なキー)を LLM 接続設定にも適用したもの。"
     },
     {
+      "path": "docs/data-contracts/docs/local-narration.md",
+      "slug": "local-narration",
+      "title": "ローカル発表連携 v1(進行・字幕・読み上げ完了)",
+      "summary": "同じマシン上で動く 2 種類のプログラムが、相手のコードや内部構造を知らずに 「いまどこを話しているか」「何を字幕に出すか」「読み上げが終わったか」を受け渡すための HTTP(loopback)契約。tc-presenter と tc-streaming の現行実装から起こした仕様で、 どちらか一方を別のプログラム(OBS のブラウザソース、録画スクリプト、別の発表アプリ、 別の合成ソフト)に置き換えても成り立つことを目的とする。"
+    },
+    {
       "path": "docs/data-contracts/docs/mist-signaling.md",
       "slug": "mist-signaling",
       "title": "Mist signaling namespace(mistSignaling)仕様",
@@ -2769,6 +2775,10 @@
     }
   ],
   "types": [
+    {
+      "path": "docs/data-contracts/types/local-narration.d.ts",
+      "app": "local-narration"
+    },
     {
       "path": "docs/data-contracts/types/tc-chat.d.ts",
       "app": "tc-chat"
