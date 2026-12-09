@@ -9,7 +9,9 @@
 - チェーン深さは **1 固定**(root → leaf のみ。sub-delegation なし)。
 - root 鍵の custodian は **mistl**(推奨)。mistl を持たないユーザーは委譲なしで
   従来どおり leaf がそのまま本人IDとして扱われる。
-- **失効リストは持たない**。委譲は `exp` 付きの短命とし、再発行で回す。
+- P2P ワイヤでの送信者解決は**失効リストを参照しない**。委譲は `exp` 付きの短命とし、再発行で回す。
+  ファイル署名(`.tcsig`)については、root が署名する失効文書 `tc-sign:revocation` を
+  検証者が選んで適用できる([失効](#失効ファイル署名)を参照)。
 - 検証側は**後方互換**: 委譲が添付されていなければ従来どおり `fromId` の署名だけを検証する。
 
 正典実装は `@tik-choco/mistai/identity`(mistai リポジトリ `src/identity/`)と
@@ -73,6 +75,7 @@ Rust 側は `Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)` が同じ�
 8. `leaf` が指定された場合は `delegation.leaf === leaf`。
 
 推奨 TTL は 60 日(範囲 1〜365 日)。漏洩時は委譲を再発行せず期限切れを待ち、leaf をローテーションする。
+その leaf がファイル署名にも使われていた場合は、あわせて失効文書を発行する([失効](#失効ファイル署名))。
 
 ## ワイヤへの添付と送信者の解決
 
@@ -224,6 +227,82 @@ mistl key delegate --leaf did:key:z... --ttl 60d
 
 ユーザーがブラウザ側アプリに貼り付け、アプリが `tc-shared-did-delegation-v1` へ保存する。
 
+## 失効(ファイル署名)
+
+委譲の失効は、mistsign のファイル署名(`.tcsig` v1)の検証にだけ使う任意の文書で表す。
+形式と検証規則の正本は mistsign CLI(`tik-choco/tc-sign`)の `docs/DESIGN.md` §7.2 で、
+ここでは各実装の分担と配布・取得・検証の流れだけを定める。P2P ワイヤの
+[受信側](#受信側)の手順は失効文書を参照せず、`exp` だけで判定する(受信時点で配布済みの
+文書を前提にできないため)。
+
+### 失効文書 `tc-sign:revocation` v1
+
+root の鍵で署名した署名付きワイヤ([global-articles-wire.md](global-articles-wire.md) の
+`wireSign` と同じ署名方法。`fromId` = root)。
+
+```ts
+type RevocationV1 = {
+  type: 'tc-sign:revocation'
+  v: 1
+  fromId: string        // root の did:key(発行者)
+  issuedAt: string      // 時刻形式は DelegationV1 と同じ(ミリ秒・Z)
+  revoked: Array<{
+    leaf: string        // 失効させる leaf の did:key。重複不可、root と同じ DID は不可
+    revokedAt: string   // この時刻以降の署名を信用しない。過去も可、未来は issuedAt + 5 分まで
+    reason?: string     // 最大 1000 文字
+  }>                    // 1〜10000 件
+  signature: string
+}
+```
+
+- 失効の単位は「root がその leaf に出した委譲すべて」(DelegationV1 には ID がない)。
+- 失効は追加だけ。新しい文書は以前の項目をすべて含め、同じ leaf は早いほうの
+  `revokedAt` を残す。古い文書を渡されても失効が戻ることはない。
+- 文書全体は最大 1 MiB。root 自身の鍵の失効は扱わない(検証者が信頼する一覧から外す)。
+
+### 発行
+
+| root の保持者 | コマンド | 備考 |
+|---|---|---|
+| mistl | `mistl key revoke --leaf DID [--at 時刻] [--reason 文] [--from 既存文書] [-o 出力]` | 署名は daemon が行い、**root 秘密鍵は外に出ない**。最新の文書を `<data_dir>/identity/revocations.json` に保持し、次の発行で引き継ぐ。`mistl key delegations` は失効済みの leaf を表示する |
+| mistsign の鍵ストア | `mistsign key revoke --leaf DID …` | mistsign 自身の鍵が root の場合 |
+
+mistl の root で失効させるために `mistl key export` の出力を mistsign の
+`key revoke --root-key` に渡す方法は、root 鍵の保管先を増やすので勧めない
+(mistl の `key revoke` がない旧版向けの手段)。
+
+### 配布と取得
+
+- 文書は 1 つの JSON ファイルで、root の署名により改ざんを検出できるため、配布経路は問わない
+  (自分のサイトに置く、メールで渡す、合意の束 `mistsign:agreement` の `revocations` に入れる等)。
+- 共有キーや固定の配布先は定めない。検証ツールは**自動で取得しない**(検証はオフライン)。
+  どの文書を適用するかは検証者が選ぶ。
+- 最新の文書だけを渡せば足りる(以前の項目をすべて含むため)。受け取った側が複数の文書を
+  持っていても、最も早い `revokedAt` が使われるので順序は問わない。
+
+### 検証
+
+| 実装 | 使い方 |
+|---|---|
+| mistsign CLI | `mistsign verify --revocations FILE …`(複数回指定可) |
+| mistl | `mistl verify --revocations FILE …`(mistsign CLI を呼ぶ) |
+| Web(`@tik-choco/mistsign`) | `verify({ …, options: { revocations } })`。個別には `@tik-choco/mistsign/trust` の `parseRevocation` / `evaluateRevocations` |
+
+規則の要点(詳細は tc-sign `docs/DESIGN.md` §7.2):
+
+1. 渡された文書は形式と署名をすべて検証し、1 つでも不正なら検証全体をエラーにする。
+2. 署名に添付された `delegation.root` が文書の `fromId` と一致し、署名の `fromId`(leaf)が
+   `revoked` にあれば適用する(委譲自体の有効性は問わない)。複数あれば最も早い `revokedAt`。
+3. 適用される場合、RFC 3161 の時刻証明が確認でき、その時刻 < `revokedAt` のときだけ有効のまま。
+   自己申告の `signedAt` だけでは失効前と認めない。
+4. 委譲のない署名や別の root の委譲には適用しない。ただし leaf が載っていれば注意を表示する。
+
+### mistl の capability 取消との違い
+
+mistl の `mistl-cap-revoke-v1`(`mistl authz` の capability ID を並べ、P2P で再送し、受信時点で
+効く取消)は別の仕組みで、DelegationV1 や `.tcsig` には効かない。失効文書は後日オフラインで
+検証されるファイル署名のために「いつから無効か」を持つ。
+
 ## 移行
 
 既存の tc-storage DID は nodeId・共有リンク署名に使われ「顔が知られている」ため、
@@ -252,6 +331,8 @@ mistl を使わないユーザーは何もしなくてよい(手順 0 件、現�
 
 ## 未決事項
 
+- [ ] P2P ワイヤの送信者解決に失効文書を適用するか(現状は適用しない。配布経路と、
+      受信時点で文書を持っていない場合の扱いを決める必要がある)。
 - [ ] leaf の粒度: 現状はオリジン単位(既存の共有 DID をそのまま leaf に流用)。
       デバイス単位まで割るかは未定。
 - [ ] `scope` フィールド(アプリ名等での用途制限)の要否。v1 では持たない。
