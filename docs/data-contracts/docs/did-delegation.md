@@ -264,12 +264,12 @@ type RevocationV1 = {
 
 | root の保持者 | コマンド | 備考 |
 |---|---|---|
-| mistl | `mistl key revoke --leaf DID [--at 時刻] [--reason 文] [--from 既存文書] [-o 出力]` | 署名は daemon が行い、**root 秘密鍵は外に出ない**。最新の文書を `<data_dir>/identity/revocations.json` に保持し、次の発行で引き継ぐ。`mistl key delegations` は失効済みの leaf を表示する |
-| mistsign の鍵ストア | `mistsign key revoke --leaf DID …` | mistsign 自身の鍵が root の場合 |
+| mistsign の鍵ストア | `mistsign key revoke --leaf DID [--at 時刻] [--reason 文] [--from 既存文書] [-o 出力]` | mistsign 自身の鍵が root の場合 |
+| mistl | `mistl key export \| mistsign key revoke --root-key - --import-passphrase-file F --leaf DID …` | mistl は失効文書を作らない。`mistl key export` の暗号化 JSON を一時的に mistsign へ渡し、mistsign は root 鍵を鍵ストアに保存せずに署名する(tc-sign develop の 5ac9e32 以降。未リリース)。パスフレーズは mistl 側の `MISTL_KEY_PASSPHRASE` と同じもの |
 
-mistl の root で失効させるために `mistl key export` の出力を mistsign の
-`key revoke --root-key` に渡す方法は、root 鍵の保管先を増やすので勧めない
-(mistl の `key revoke` がない旧版向けの手段)。
+mistl の daemon が root 鍵で署名する `mistl key revoke`(root 鍵を外に出さない方式)は
+2026-12-09 時点で mistl のどのブランチにも実装がない。これが入るまでは上の `--root-key` を使う。
+実装されたら、出力は同じ `tc-sign:revocation` v1 で、検証側の変更は要らない。
 
 ### 配布と取得
 

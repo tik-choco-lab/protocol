@@ -113,27 +113,87 @@
       "summary": "複式簿記の会計/家計簿アプリ。mistlib 使用: あり(暗号化バックアップバンドルの storage_add CID保存に使う)",
       "keys": [
         {
-          "key": "tc-books:journal-v1",
-          "schema": "仕訳一覧",
+          "key": "tc-books:books-v1",
+          "schema": "{ v: 1; books: Book[]; activeBookId: string }(帳簿の一覧。Book は id・name・kind・createdAt・roomId・shared など)",
           "writers": [
             "tc-books"
           ],
           "readers": [
             "tc-books"
           ],
-          "source": "tc-books本体",
+          "source": "tc-books/src/lib/store.ts:46",
           "crossApp": false
         },
         {
-          "key": "tc-books:accounts-v1",
-          "schema": "勘定科目一覧",
+          "key": "tc-books:journal-v1:<bookId>",
+          "schema": "{ v: 1; entries }(帳簿ごとの仕訳)",
           "writers": [
             "tc-books"
           ],
           "readers": [
             "tc-books"
           ],
-          "source": "tc-books本体",
+          "source": "tc-books/src/lib/store.ts:57-59。接尾辞のない tc-books:journal-v1 は旧形式で、起動時に :default へ移す",
+          "crossApp": false
+        },
+        {
+          "key": "tc-books:accounts-v1:<bookId>",
+          "schema": "{ v: 1; accounts }(帳簿ごとの勘定科目)",
+          "writers": [
+            "tc-books"
+          ],
+          "readers": [
+            "tc-books"
+          ],
+          "source": "tc-books/src/lib/store.ts:63-65。旧 tc-books:accounts-v1 も同様に移す",
+          "crossApp": false
+        },
+        {
+          "key": "tc-books:receipt-drafts-v1:<bookId>",
+          "schema": "領収書の下書き(最大10件)",
+          "writers": [
+            "tc-books"
+          ],
+          "readers": [
+            "tc-books"
+          ],
+          "source": "tc-books/src/lib/store.ts:66-68。旧 tc-books:receipt-drafts-v1 も同様に移す",
+          "crossApp": false
+        },
+        {
+          "key": "tc-books:issued-receipts-v1:<bookId>",
+          "schema": "{ v: 1; receipts }(発行した領収書)",
+          "writers": [
+            "tc-books"
+          ],
+          "readers": [
+            "tc-books"
+          ],
+          "source": "tc-books/src/lib/store.ts:69-71",
+          "crossApp": false
+        },
+        {
+          "key": "tc-books:receipt-issuer-v1:<bookId>",
+          "schema": "領収書の発行者情報",
+          "writers": [
+            "tc-books"
+          ],
+          "readers": [
+            "tc-books"
+          ],
+          "source": "tc-books/src/lib/store.ts:72-74",
+          "crossApp": false
+        },
+        {
+          "key": "tc-books:import-ids-v1",
+          "schema": "Record<string, string>(取り込み済みの行の ID 対応。重複取り込みの防止)",
+          "writers": [
+            "tc-books"
+          ],
+          "readers": [
+            "tc-books"
+          ],
+          "source": "tc-books/src/lib/store.ts:1194",
           "crossApp": false
         },
         {
@@ -149,6 +209,18 @@
           "crossApp": false
         },
         {
+          "key": "tc-books:settings-tab",
+          "schema": "設定画面で開いていたタブ",
+          "writers": [
+            "tc-books"
+          ],
+          "readers": [
+            "tc-books"
+          ],
+          "source": "tc-books/src/views/SettingsView.tsx:75",
+          "crossApp": false
+        },
+        {
           "key": "tc-books:theme",
           "schema": "テーマ設定",
           "writers": [
@@ -161,6 +233,42 @@
           "crossApp": false
         },
         {
+          "key": "tc-books:locale",
+          "schema": "表示言語",
+          "writers": [
+            "tc-books"
+          ],
+          "readers": [
+            "tc-books"
+          ],
+          "source": "tc-books/src/lib/locale.ts:11",
+          "crossApp": false
+        },
+        {
+          "key": "tc-books:ai-locale",
+          "schema": "AI 応答の言語",
+          "writers": [
+            "tc-books"
+          ],
+          "readers": [
+            "tc-books"
+          ],
+          "source": "tc-books/src/components/BooksAiSettings.tsx:32",
+          "crossApp": false
+        },
+        {
+          "key": "tc-books:onboarding-done",
+          "schema": "初回案内の完了フラグ",
+          "writers": [
+            "tc-books"
+          ],
+          "readers": [
+            "tc-books"
+          ],
+          "source": "tc-books/src/lib/onboarding.ts:7",
+          "crossApp": false
+        },
+        {
           "key": "tc-books:node-id",
           "schema": "mistlib ノードID",
           "writers": [
@@ -169,7 +277,79 @@
           "readers": [
             "tc-books"
           ],
-          "source": "tc-books本体",
+          "source": "tc-books/src/lib/mistClient.ts:39。CLI の vault sync は実行ごとに新しいノードIDを使い、ライブラリへ保存しない(下記「特記事項」)",
+          "crossApp": false
+        },
+        {
+          "key": "tc-books:vault-metadata-v1",
+          "schema": "{ v: 1; baseline; clock; change: \"local\" | \"restore\"; records }(MistVault 同期のレコード単位の改訂情報)",
+          "writers": [
+            "tc-books"
+          ],
+          "readers": [
+            "tc-books"
+          ],
+          "source": "tc-books/src/lib/vault/metadata.ts:24",
+          "crossApp": false
+        },
+        {
+          "key": "tc-books:index-metadata-v2",
+          "schema": "{ scopes; rotations; pendingRotations? }(帳簿ルームの範囲と、共有停止時のルーム切り替えの記録)",
+          "writers": [
+            "tc-books"
+          ],
+          "readers": [
+            "tc-books"
+          ],
+          "source": "tc-books/src/lib/vault/indexMetadata.ts:96",
+          "crossApp": false
+        },
+        {
+          "key": "tc-books:vault-part-v1:<partId>",
+          "schema": "画像などの分割データの CID 参照(partId は f: + SHA-256 hex、1件最大 10 MiB)",
+          "writers": [
+            "tc-books"
+          ],
+          "readers": [
+            "tc-books"
+          ],
+          "source": "tc-books/src/lib/vault/parts.ts:6",
+          "crossApp": false
+        },
+        {
+          "key": "tc-books:mcp-access-v1:<pairing>:<bookKey>",
+          "schema": "\"none\" | \"read\" | \"gateway\" | \"write\" | \"destructive\"(アプリの MCP 提供で、帳簿ごとに許す操作)。<pairing> は mistl とのペアリング(mist-mcp:v1:pairing のチケットの [iss, id] の JSON)、<bookKey> は [book.id, book.roomId, book.createdAt] の JSON",
+          "writers": [
+            "tc-books"
+          ],
+          "readers": [
+            "tc-books"
+          ],
+          "source": "tc-books/src/lib/mcpAccess.ts:12。ペアリングが変わると以前の権限は参照されない。未設定は none",
+          "crossApp": false
+        },
+        {
+          "key": "tc-books:mcp-journal-history-v1:<book>",
+          "schema": "MCP 経由の仕訳変更の履歴(<book> は [book.id, book.createdAt] の JSON)",
+          "writers": [
+            "tc-books"
+          ],
+          "readers": [
+            "tc-books"
+          ],
+          "source": "tc-books/src/lib/store.ts:45,60-62",
+          "crossApp": false
+        },
+        {
+          "key": "tc-books:cli-mcp-access-v1",
+          "schema": "Record<bookKey, \"none\" | \"read\" | \"write\" | \"destructive\" | \"all\">(CLI の tc-books mcp が帳簿ごとに許す操作。未設定の帳簿は write)",
+          "writers": [
+            "tc-books CLI"
+          ],
+          "readers": [
+            "tc-books CLI"
+          ],
+          "source": "tc-books/cli/mcp.ts:27-31。CLI のライブラリ(SQLite)にだけ置き、vault sync のブラウザには渡さない",
           "crossApp": false
         },
         {
