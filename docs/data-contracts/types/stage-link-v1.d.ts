@@ -1,13 +1,13 @@
-// ローカル発表連携 v1 の値スキーマ(参照用)。
+// Stage Link v1(`tc-stage-link/1`)の値スキーマ(参照用)。
 // このファイルは import せず、実装時にコピー&参照すること。
-// 出典: docs/local-narration.md
-// 実装上の正: tc-presenter/cli/present.ts・cli/streaming.ts, tc-streaming/server/{index,subtitle,avatar}.mjs
+// 出典: docs/stage-link-v1.md(仕様の正)。アバターへの指示の意味は docs/avatar-link-v1.md。
 
 /** 行 ID。`^[A-Za-z0-9_-]{1,64}$`。推奨は `<itemId>-<index>`。 */
 export type LineId = string;
 
-// --- 進行役が公開する口(GET /state, GET /feed) ---
+// --- 進行役が公開する口(任意。GET /state, GET /feed) ---
 
+/** tc-presenter の `GET /state` の読み上げ部分。進行役ごとに異なってよい。 */
 export interface NarrationState {
   talkId: string;
   itemId: string;
@@ -20,7 +20,7 @@ export interface NarrationState {
   updatedAt: number;
 }
 
-/** `GET /state` の本文と、`/feed` の `state` イベント。 */
+/** tc-presenter の `GET /state` の本文と、`/feed` の `state` イベント。 */
 export interface NarrationSnapshot {
   talkId: string;
   format: "slides" | "chat";
@@ -47,13 +47,15 @@ export type NarrationFeedEvent =
         /** `/sound/<name>`。音声なしなら null */
         sound: string | null;
         ms: number | null;
+        /** 舞台へ送った行 ID。舞台へ送る進行役は付けるべき(SHOULD) */
+        lineId?: LineId;
       };
     }
   | { type: "line-end"; data: { itemId: string; index: number } }
   | { type: "done"; data: { itemId: string } }
   | { type: "ended"; data: { talkId: string } };
 
-// --- 合成役が受け付ける口(POST/PATCH /subtitle, POST /avatar) ---
+// --- 舞台が受け付ける口(POST/PATCH /subtitle, POST /avatar, GET /avatar/state) ---
 
 export interface SubtitleLine {
   id: LineId;
@@ -83,3 +85,12 @@ export type AvatarCommand =
   | { type: "speaking"; active: boolean; lineId?: LineId }
   | { type: "mouth"; level: number }
   | { type: "stop" };
+
+/** `GET /avatar/state` の本文。 */
+export interface AvatarState {
+  /** アバターを描画しているものがあるか(`X-Avatar-Connected` と同じ) */
+  connected: boolean;
+  speaking: boolean;
+  /** 話している、または最後に話した行。まだ何も話していなければなし */
+  lineId?: LineId;
+}

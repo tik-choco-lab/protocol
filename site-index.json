@@ -15,6 +15,12 @@
       "summary": "各アプリが起動時に「自分はここにいる、このトピックを読み書きする」という自己申告レコードを localStorage に置くための、軽量・依存なしの契約。同一オリジンで動く他アプリが、相手アプリを 一度も開かずに「このアプリは今までにこの端末で起動したことがあるか」「共有バスのどのトピックに 関与しているか」を安価にチェックできるようにする。"
     },
     {
+      "path": "docs/data-contracts/docs/avatar-link-v1.md",
+      "slug": "avatar-link-v1",
+      "title": "Avatar Link プロトコル v1 (tc-avatar-link/1)",
+      "summary": "mistlib のルームで JSON をやり取りする軽量なプロトコルです。キャラクターを描画する アバターホスト（例：tc-streaming の Live2D オーバーレイ）と、キャラクターの発言や感情を決める brain（例：tc-npc）が、互いの実装に依存せずに連携できます。相手のコードのインポートや HTTP API の呼び出し、プロセスの共有は不要です。この仕様に従えば、どちらのロールも実装できます。"
+    },
+    {
       "path": "docs/data-contracts/docs/conventions.md",
       "slug": "conventions",
       "title": "規約",
@@ -51,12 +57,6 @@
       "summary": "LLM/TTS/STT の接続設定(エンドポイント・APIキー)を、同一オリジンで動く tik-choco ファミリー全アプリで一度だけ設定すれば済むようにするための、軽量・依存なしの契約。 did-identity.md が採用している「共有キー」方式(アプリ名プレフィックスなし、 参加アプリ全員が読み書きする co-owned なキー)を LLM 接続設定にも適用したもの。"
     },
     {
-      "path": "docs/data-contracts/docs/local-narration.md",
-      "slug": "local-narration",
-      "title": "ローカル発表連携 v1(進行・字幕・読み上げ完了)",
-      "summary": "同じマシン上で動く 2 種類のプログラムが、相手のコードや内部構造を知らずに 「いまどこを話しているか」「何を字幕に出すか」「読み上げが終わったか」を受け渡すための HTTP(loopback)契約。tc-presenter と tc-streaming の現行実装から起こした仕様で、 どちらか一方を別のプログラム(OBS のブラウザソース、録画スクリプト、別の発表アプリ、 別の合成ソフト)に置き換えても成り立つことを目的とする。"
-    },
-    {
       "path": "docs/data-contracts/docs/mist-signaling.md",
       "slug": "mist-signaling",
       "title": "Mist signaling namespace(mistSignaling)仕様",
@@ -79,6 +79,12 @@
       "slug": "signed-envelope-v2",
       "title": "TC Signed Envelope v2",
       "summary": "mistseed (TypeScript) / mistl (Rust) および tc 系アプリが共通に使う、署名付き JSON の エンベロープ仕様。永続・中継可能なレコード(record)と、ルーム内の一時的なメッセージ (peer)を同じ署名方式で扱う。既存の v1 は読み取り互換のために残し、v2 は別の署名ドメインとする。"
+    },
+    {
+      "path": "docs/data-contracts/docs/stage-link-v1.md",
+      "slug": "stage-link-v1",
+      "title": "Stage Link v1(tc-stage-link/1)",
+      "summary": "同じマシンで動く 2 つのプログラムが、互いのコードや内部の API に頼らずに、発表や番組を 1 本の映像にするための loopback HTTP 契約。「いまどこを話しているか」「何を字幕に出すか」 「アバターに何を言わせるか」「言い終わったか」を受け渡す。"
     },
     {
       "path": "docs/data-contracts/docs/user-profile-v2.md",
@@ -2776,8 +2782,8 @@
   ],
   "types": [
     {
-      "path": "docs/data-contracts/types/local-narration.d.ts",
-      "app": "local-narration"
+      "path": "docs/data-contracts/types/stage-link-v1.d.ts",
+      "app": "stage-link-v1"
     },
     {
       "path": "docs/data-contracts/types/tc-chat.d.ts",

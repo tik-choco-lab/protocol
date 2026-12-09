@@ -62,8 +62,11 @@ tc-protocol はあくまで**仕様ドキュメントと参照用の型定義**�
   共有する VRMモデルライブラリ(IndexedDB `tc-vrm-viewer`/`models`)の仕様
 - [docs/signed-envelope-v2.md](docs/signed-envelope-v2.md) : mistseed / mistl 共通の正規 JSON・署名付き record / peer エンベロープ仕様
 - [docs/user-profile-v2.md](docs/user-profile-v2.md) : `tc:profile` (本人プロフィール) / `tc:avatar` (ルーム内 VRM アバター) の仕様
-- [docs/local-narration.md](docs/local-narration.md) : 同じマシン上の進行役(tc-presenter 等)と
-  合成役(tc-streaming 等)が進行・字幕・読み上げ完了を受け渡す loopback HTTP 契約
+- [docs/stage-link-v1.md](docs/stage-link-v1.md) : 同じマシン上の進行役(tc-presenter 等)と
+  舞台(tc-streaming 等)が字幕・アバターの発話・言い終わりを受け渡す loopback HTTP 契約 Stage Link v1
+  (`tc-stage-link/1`。旧 local-narration.md と tc-streaming の stage-link.md 草案を統合)
+- [docs/avatar-link-v1.md](docs/avatar-link-v1.md) : アバターホストと brain が mistlib ルームで
+  発話・感情・口の動きを受け渡す Avatar Link v1(`tc-avatar-link/1`。tc-streaming から移管)
 - [docs/vrm-avatar-v1.md](docs/vrm-avatar-v1.md) : TCAV 暗号化 VRM と後継の共有ライブラリ(IndexedDB `tc-vrm-library`)の仕様
 - [test-vectors/](test-vectors/README.md) : TypeScript / Rust 共通の再現可能な JSON テストベクターと生成方法
 - [reference/](reference/) : sharedBus/appManifest/llmConfig/mistSignaling の正本(参照実装)。
