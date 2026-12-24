@@ -1,17 +1,18 @@
-# 計画書: 認証済みセッション・Grant・状態記録(草案)
+# 計画書: 認証済みセッション・Grant・状態記録
 
-Status: **草案**(方針 D1〜D8 は承認済み。細部は設計案で、確定した契約ではない。既存の仕様・データ・ワイヤ形式は変更しない)
+Status: [セッション](session.md)は**確定**。[Grant](grant.md) と[状態記録](state.md)は**草案**(方針 D1〜D8 と細部 Q2〜Q11 は承認済み。
+製品の実装でベクタを通し、下の「[まだ決めていないこと](#まだ決めていないこと)」が片付いたら確定する)
 Created: 2026-12-24
 対象: mistl、mistseed、mistai、mistsign(TypeScript / CLI)
 
-相手が誰で、何をしてよいかを、手元の検証だけで判断するための 3 つの仕様の草案。認証サーバー、全体の台帳、
+相手が誰で、何をしてよいかを、手元の検証だけで判断するための 3 つの仕様。認証サーバー、全体の台帳、
 全員の合意は置かない。
 
-| 文書 | 決めること | 検証ベクタ |
-|---|---|---|
-| [session.md](session.md) | 通信相手の DID を通信路に束縛する | [auth-session-v1.json](../../data-contracts/test-vectors/auth-session-v1.json) |
-| [grant.md](grant.md) | 用途・資源・期限を限った権限の委譲 | [auth-grant-v1.json](../../data-contracts/test-vectors/auth-grant-v1.json) |
-| [state.md](state.md) | 端末の一覧、失効、root 鍵の引き継ぎ | [auth-state-v1.json](../../data-contracts/test-vectors/auth-state-v1.json) |
+| 文書 | 状態 | 決めること | 検証ベクタ |
+|---|---|---|---|
+| [session.md](session.md) | 確定 | 通信相手の DID を通信路に束縛する | [auth-session-v1.json](../../data-contracts/test-vectors/auth-session-v1.json) |
+| [grant.md](grant.md) | 草案 | 用途・資源・期限を限った権限の委譲 | [auth-grant-v1.json](../../data-contracts/test-vectors/auth-grant-v1.json) |
+| [state.md](state.md) | 草案 | 端末の一覧、失効、root 鍵の引き継ぎ | [auth-state-v1.json](../../data-contracts/test-vectors/auth-state-v1.json) |
 
 ベクタの形式は [test-vectors/README.md](../../data-contracts/test-vectors/README.md) に書く。mistseed へ写すときは、
 mistseed の `scripts/sync-vectors.mjs` の `files` に上の 3 つのファイル名を足す。
@@ -50,7 +51,7 @@ mistseed の `scripts/sync-vectors.mjs` の `files` に上の 3 つのファイ�
 
 | 判断 | 規則 |
 |---|---|
-| `peer.person` | 有効な Grant があればその `person`、無ければ `holder`。セッションが無ければ未定義 |
+| `peer.person` | 有効な Grant があればその `person`、無ければ `holder`。セッションが無ければ未定義。旧形式の委譲は見ない |
 | `peer.can(用途, 操作, 資源)` | セッションの用途が同じで、次のどちらかのときだけ真。ほかはすべて偽。(1) 手元の allow 規則が、`person` にその操作と資源を認めている。(2) `guest` を含む Grant が、同じ操作と資源について[検証](grant.md#検証)を通る |
 | deny | `holder`、`person`、Grant の鎖に出てくる DID のどれに当たっても効く |
 
@@ -72,7 +73,7 @@ mistseed の `scripts/sync-vectors.mjs` の `files` に上の 3 つのファイ�
 | D2 | did:key を続ける | 3 文書の DID の形式 |
 | D3 | 許可リストを使う機能は、旧版との互換を切る。open モードはそのまま動かす | [旧版の相手](#旧版の相手) |
 | D4 | authz の既定は open のまま。tunnel と stdio は認証済みセッションを必須にする | 同上 |
-| D5 | 修正版を出してから詳細を公開する | この草案の公開もこの順番に従う。公開の操作は、その都度許可を得る |
+| D5 | 修正版を出してから詳細を公開する | この文書の公開もこの順番に従う。公開の操作は、その都度許可を得る |
 | D6 | 委譲の期限は既定 7〜14 日で自動更新 | 既定 7 日、上限 14 日。重い用途は 24 時間([用途](grant.md#用途)) |
 | D7 | DelegationV1、mistl-cap-v1、MCP ticket を Grant に統合する | [grant.md](grant.md) 全体の前提。MCP ticket の統合は MCP の次の版で行う |
 | D8 | 失効は root が署名する状態記録を gossip で配る。全体の合意は使わない | [state.md](state.md) 全体の前提 |
@@ -91,25 +92,37 @@ mistseed の `scripts/sync-vectors.mjs` の `files` に上の 3 つのファイ�
 
 互換のための設定や、旧方式に戻す処理は作らない。
 
-## 決めてほしいこと
+### 細部
 
-承認されたのは上の方針で、細部は設計案。Q2 の日付はオーナーが決める。ほかは「推奨」を仕様とベクタに入れてあり、
-公開の版に入れる前に確かめる。Q1(方針の承認)と Q12(公開の順番)は決まったので除いた。
+草案で確かめていた点も、同じ日にオーナーが承認した。番号は草案の質問番号(Q1 は方針の承認、Q12 は公開の順番で、D1〜D8 に含む)。
 
-| # | 論点 | 推奨 |
-|---|---|---|
-| Q2 | DelegationV1 の受け入れ終了日([候補](grant.md#delegationv1-との関係)) | 候補 A |
-| Q3 | 期限の上限。tunnel と agreement を 24 時間、ほかを 14 日にするか | この値。file-sign を 24 時間に含めると、手元で署名するたびに mistl が要る |
-| Q4 | mistl-cap-v1 の最長 366 日を 14 日に縮めるか | 縮める。長く渡したい相手は allow 規則に載せる |
-| Q5 | `rel`(本人の端末か、ほかの人への許可か)と `act`(操作)を必須に加えるか | 加える。無いと、許可を渡した相手が本人として扱われ得る |
-| Q6 | 状態記録を取得できないとき、tunnel と agreement を拒否するか | 拒否。ほかの用途は Grant の期限まで許可する |
-| Q7 | 重い用途に要る状態記録の新しさ | 24 時間。mistl が 6 時間ごとに番号を進めて署名し直す |
-| Q8 | 端末の一覧を、記録を受け取った人全員に見せてよいか | よい。端末名は入れない。台数と DID の対応は見える |
-| Q9 | 次の root 鍵の作成を必須にするか | 任意。作っていない人には警告を出す |
-| Q10 | root の引き継ぎ後、相手側の許可を新しい root に自動で移すか | 移さず、利用者が確かめる。軽い用途だけ自動にする案もある |
-| Q11 | 受け手による再委譲を禁じる印を足すか | v1 では足さない。mistl-cap-v1 と同じく、狭めた再委譲を認める |
-| Q13 | セッションの wire を、mistl の暫定の実装のまま確定するか | 確定する。順不同の配送と再送の検出をすでに扱えている |
-| Q14 | セッションの用途に `chat` と `profile` を足すか | 足す。無いと、チャットのアプリが `peer.person` を使えない |
+| # | 論点 | 決定 | 仕様 |
+|---|---|---|---|
+| Q2 | 旧形式の委譲(DelegationV1) | 移行期間を置かず、Grant に切り替える版から受け入れない。互換の設定も作らない。例外は、過去のファイル署名の確認だけ | [DelegationV1 との関係](grant.md#delegationv1-との関係) |
+| Q3 | Grant の期限の上限 | `tunnel` と `agreement` は 24 時間、ほかは 14 日 | [用途](grant.md#用途) |
+| Q4 | `mistl-cap-v1` の最長 366 日 | 14 日に縮める。長く許可する相手は allow 規則に載せる | [mistl-cap-v1 との関係](grant.md#mistl-cap-v1mcp-ticket-との関係) |
+| Q5 | `rel` と `act` | 必須 | [形式](grant.md#形式) |
+| Q6 | 状態記録を取得できないとき | `tunnel` と `agreement` は拒否。ほかは Grant の期限まで許可 | [取得できないとき](grant.md#状態記録を取得できないとき) |
+| Q7 | 重い用途に使う状態記録の新しさ | 24 時間以内。mistl が 6 時間ごとに番号を進めて署名し直す | 同上、[上限](state.md#上限) |
+| Q8 | 端末の一覧 | 記録を受け取った人に見せる。端末名は入れない。台数と DID の対応は見え、広まると取り消せないので、発行の前に画面で知らせる | [形式](state.md#形式) |
+| Q9 | 次の root 鍵 | 任意。作っていない人には警告を出す | [root 鍵の引き継ぎ](state.md#root-鍵の引き継ぎ) |
+| Q10 | root の引き継ぎ後の、相手側の許可 | 自動で移さず、利用者が確かめる | 同上 |
+| Q11 | 再委譲を禁じる印 | v1 では足さない。受け手が中継すれば同じことができ、印では防げない | [親より広くない](grant.md#親より広くない) |
+| Q13 | セッションの通信形式 | mistl の実装のまま確定する | [session.md](session.md) |
+| Q14 | セッションの用途 | `chat` と `profile` を足す | [用途](session.md#用途) |
+
+### まだ決めていないこと
+
+次は実装の作業で決め、決めたらこの文書とベクタに書く。mistl と mistseed で同じものが要るので、片方だけで決めない。
+
+| 論点 | 決める作業 |
+|---|---|
+| 保存する record(Envelope v2)で Grant を運ぶ方法 | T15 |
+| `capability` のセッションで Grant を提示する形式 | T15 |
+| `capability` のセッションで状態記録を提示・取り寄せる形式 | T23 |
+| 合意書と時刻証明に、状態記録の digest を含める方法 | T20 |
+
+DelegationV1 以外の旧形式(wireSign v1 など)の読み取りをいつ終えるかも決まっていない。Q2 はそこに広げない。
 
 ## 試作
 

@@ -68,7 +68,7 @@ tc-protocol はあくまで**仕様ドキュメントと参照用の型定義**�
 - [docs/avatar-link-v1.md](docs/avatar-link-v1.md) : アバターホストと brain が mistlib ルームで
   発話・感情・口の動きを受け渡す Avatar Link v1(`tc-avatar-link/1`。tc-streaming から移管)
 - [docs/vrm-avatar-v1.md](docs/vrm-avatar-v1.md) : TCAV 暗号化 VRM と後継の共有ライブラリ(IndexedDB `tc-vrm-library`)の仕様
-- [../plans/auth/](../plans/auth/README.md) : 認証済みセッション・Grant・状態記録の**草案**(方針は承認済み。契約ではない)
+- [../plans/auth/](../plans/auth/README.md) : 認証済みセッション(**確定**)と、Grant・状態記録(**草案**。方針と細部は承認済み)
 - [test-vectors/](test-vectors/README.md) : TypeScript / Rust 共通の再現可能な JSON テストベクターと生成方法
 - [reference/](reference/) : sharedBus/appManifest/llmConfig/mistSignaling の正本(参照実装)。
   `scripts/sync-vendored.mjs` が各アプリへ配布する

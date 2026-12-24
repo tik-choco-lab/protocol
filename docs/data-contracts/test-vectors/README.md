@@ -30,8 +30,8 @@ JSON ファイル自体は UTF-8 / LF / BOM なしで、末尾に LF 1つ。
 | [signed-envelope-v2.json](signed-envelope-v2.json) | `input` は署名済みエンベロープの生 JSON 文字列。`byteLength` はその UTF-8 バイト数。`context` は受信側の情報、`expected` は本人性・署名文字列・署名・digest または拒否理由 |
 | [tc-profile.json](tc-profile.json) | `input` は `tc:profile` の body オブジェクト。本文制約のみを検証する。合計エンベロープサイズ・本人認可のテストは signed-envelope 側 |
 | [tcav-v1.json](tcav-v1.json) | `vector` に固定鍵、IV、AAD、平文、ciphertext、tag、エンベロープ、checksum、CID、ref。ケースの `input.envelopeHex` と optional `input.key` で復号/互換読み取りを検証 |
-| [auth-session-v1.json](auth-session-v1.json) | **草案**。下の「認証の草案」を参照 |
-| [auth-grant-v1.json](auth-grant-v1.json) | **草案**。同上 |
+| [auth-session-v1.json](auth-session-v1.json) | 下の「認証」を参照 |
+| [auth-grant-v1.json](auth-grant-v1.json) | **草案**。下の「認証」を参照 |
 | [auth-state-v1.json](auth-state-v1.json) | **草案**。同上 |
 | [vrm-ref.json](vrm-ref.json) | `input` は参照文字列または型不正の値。正例の `expected.ref` はパース結果 (`cid`, optional `key`) |
 
@@ -64,10 +64,10 @@ JSON ファイル自体は UTF-8 / LF / BOM なしで、末尾に LF 1つ。
 CID は元テストの固定参照文字列で、ここで TCAV のバイト列から CID を採番するわけではない。
 小さな平文は暗号化形式のテスト用バイト列であり、完全な VRM ファイルやライセンスのテストではない。
 
-### 認証の草案
+### 認証
 
-`auth-*-v1.json` は、草案([docs/plans/auth/](../../plans/auth/README.md))のベクタで、`status` が
-`draft` になっている。細部が確定するまでに値が変わることがある。生成は `scripts/auth-vectors.mjs` にあり、
+`auth-*-v1.json` は [docs/plans/auth/](../../plans/auth/README.md) のベクタ。`status` は、セッションが `final`(確定。ケースは足すが、
+今あるケースの値は変えない)、Grant と状態記録が `draft`(草案。値が変わることがある)。生成は `scripts/auth-vectors.mjs` にあり、
 `gen-test-vectors.mjs` から実行される。
 
 `keys` は名前ごとのダミー鍵。`dummySeedByte` を 32 回並べた byte 列が Ed25519 の seed になる。`expected.reason` は、

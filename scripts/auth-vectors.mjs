@@ -1,5 +1,5 @@
-// Fixtures for the DRAFT auth specs (docs/plans/auth/*.md): session, grant and
-// state records. Imported by gen-test-vectors.mjs, which passes the shared
+// Fixtures for the auth specs (docs/plans/auth/*.md): session (final), grant and
+// state records (drafts). Imported by gen-test-vectors.mjs, which passes the shared
 // canonical-JSON / Ed25519 helpers. Test keys only; the Noise code below exists
 // to pin bytes with fixed ephemeral keys and must never be used in a product.
 
@@ -380,6 +380,15 @@ export function authVectors(h) {
     add('chat-grant-for-file-sign', phone(), signCtx, 'purpose');
     add('chat-grant-for-agreement', phone(), agreeCtx, 'purpose');
     add('chat-grant-for-tunnel', phone(), deviceTunCtx, 'purpose');
+    // DelegationV1 has no purpose and is refused for every one of them, also as a parent.
+    const old = { v: 1, root: alice.did, leaf: alicePhone.did, iat: new Date(T0).toISOString(), exp: new Date(T0 + 60 * DAY).toISOString() };
+    const delegation = { ...old, sig: signText(alice, canonical(old)) };
+    add('delegation-v1-for-chat', delegation, {}, 'schema');
+    add('delegation-v1-for-profile', delegation, { use: 'profile', act: 'publish' }, 'schema');
+    add('delegation-v1-for-tunnel', delegation, deviceTunCtx, 'schema');
+    add('delegation-v1-for-file-sign', delegation, signCtx, 'schema');
+    add('delegation-v1-for-agreement', delegation, agreeCtx, 'schema');
+    add('delegation-v1-as-parent', child(alicePhone, bob, phone(), { rel: 'guest', use: 'ai', act: ['infer'], par: delegation }), aiCtx, 'schema');
     add('wrong-action', grant(alice, bob, { ...esc, act: ['read'] }), { ...escCtx, act: 'write' }, 'action');
     add('wrong-resource', grant(alice, bob, esc), { ...escCtx, res: `other/${gid(1)}` }, 'resource');
     add('resource-prefix-is-not-a-segment', grant(alice, bob, esc), { ...escCtx, res: `notes2/${gid(1)}` }, 'resource');
@@ -535,7 +544,7 @@ export function authVectors(h) {
     };
   }
 
-  // The wire below is the one of mistl's src/net/session (docs/peer-session.md there).
+  // The wire below was taken over from mistl's src/net/session; docs/plans/auth/session.md is normative.
   const SESSION_PURPOSES = ['tunnel', 'ai', 'escrow', 'capability', 'chat', 'profile'];
   const MAGIC = Buffer.from('006d7301', 'hex');
   const [INIT, RESPONSE, FINISH, ACCEPT, DATA, RESET] = [1, 2, 3, 4, 5, 6];
@@ -735,6 +744,17 @@ export function authVectors(h) {
     add('other-purpose-initiator', aliceSide([p.response], { purpose: 'tunnel' }), ['handshake']);
     const asTunnel = frame(INIT, sid, Buffer.from([6]), utf8('tunnel'), p.init.subarray(21 + 3));
     add('other-purpose-responder', bobSide([asTunnel, p.finish()]), ['reply', 'handshake']);
+    // chat and profile: each works on its own and never stands in for another purpose.
+    const relabel = (f, from, to) => frame(INIT, sid, Buffer.from([to.length]), utf8(to), f.subarray(21 + 1 + from.length));
+    for (const [purpose, wrong] of [['chat', ['profile', 'ai']], ['profile', ['chat', 'capability']]]) {
+      const q = pair({ purpose });
+      add(`${purpose}-responder`, bobSide([q.init, q.finish(), q.fromAlice(1, whole('こんにちは'))]), [...ok, 'message']);
+      add(`${purpose}-initiator`, aliceSide([q.response, q.accept(), q.fromBob(1, whole('pong'))], { purpose }), [...ok, 'message']);
+      for (const to of wrong) {
+        add(`${purpose}-as-${to}-responder`, bobSide([relabel(q.init, purpose, to), q.finish()]), ['reply', 'handshake']);
+        add(`${purpose}-as-${to}-initiator`, aliceSide([q.response], { purpose: to }), ['handshake']);
+      }
+    }
     const moved = (f, id) => { const c = Buffer.from(f); id.copy(c, 5); return c; };
     add('other-session-id', bobSide([moved(p.init, sid2), moved(p.finish(), sid2)]), ['reply', 'handshake']);
 
@@ -841,7 +861,7 @@ export function authVectors(h) {
     pick('almost-expired-session', low, high, [[true, 0]], 0, HOUR - 1);
 
     check(rows, (c) => ({ session: runSession, preferred, prologue: (x) => ({ accepted: true, prologueHex: toHex(prologue(x)) }) })[c.kind](c.input));
-    return { spec: 'mistl peer session v1 (draft)', status: 'draft', note: NOTE, keys, pattern: 'Noise_XX_25519_ChaChaPoly_SHA256', cases: rows };
+    return { spec: 'mistl peer session v1', status: 'final', note: NOTE, keys, pattern: 'Noise_XX_25519_ChaChaPoly_SHA256', cases: rows };
   }
 
   return { 'auth-session-v1.json': sessionVectors(), 'auth-grant-v1.json': grantVectors(), 'auth-state-v1.json': stateVectors() };
