@@ -15,7 +15,7 @@ Created: 2026-12-24
 | [state.md](state.md) | 草案 | 端末の一覧、失効、root 鍵の引き継ぎ | [auth-state-v1.json](../../data-contracts/test-vectors/auth-state-v1.json) |
 
 ベクタの形式は [test-vectors/README.md](../../data-contracts/test-vectors/README.md) に書く。mistseed へ写すときは、
-mistseed の `scripts/sync-vectors.mjs` の `files` に上の 3 つのファイル名を足す。
+mistseed の `scripts/sync-vectors.mjs` の `files` に、上の 3 つと[運び方](#運び方)のファイル名を足す。
 
 ## 守る不変条件
 
@@ -111,15 +111,22 @@ mistseed の `scripts/sync-vectors.mjs` の `files` に上の 3 つのファイ�
 | Q13 | セッションの通信形式 | mistl の実装のまま確定する | [session.md](session.md) |
 | Q14 | セッションの用途 | `chat` と `profile` を足す | [用途](session.md#用途) |
 
+### 運び方
+
+T15 と T23 で決めるとしていた形式は、mistseed の実装を元に決めた。実装の間で同じ byte 列を扱えるよう、ベクタを置く。
+
+| 形式 | 仕様 | 検証ベクタ |
+|---|---|---|
+| ペアリング v2 | [did-delegation.md](../../data-contracts/docs/did-delegation.md#メッセージv2) | [auth-pairing-v2.json](../../data-contracts/test-vectors/auth-pairing-v2.json) |
+| Envelope v2 の `grant` | [signed-envelope-v2.md](../../data-contracts/docs/signed-envelope-v2.md#grant) | [signed-envelope-v2.json](../../data-contracts/test-vectors/signed-envelope-v2.json) |
+| `capability` のメッセージ | [state.md](state.md#capability-のメッセージ) | [auth-message-v1.json](../../data-contracts/test-vectors/auth-message-v1.json) |
+
 ### まだ決めていないこと
 
-次は実装の作業で決め、決めたらこの文書とベクタに書く。mistl と mistseed で同じものが要るので、片方だけで決めない。
+次は実装の作業で決め、決めたらこの文書とベクタに書く。
 
 | 論点 | 決める作業 |
 |---|---|
-| 保存する record(Envelope v2)で Grant を運ぶ方法 | T15 |
-| `capability` のセッションで Grant を提示する形式 | T15 |
-| `capability` のセッションで状態記録を提示・取り寄せる形式 | T23 |
 | 合意書と時刻証明に、状態記録の digest を含める方法 | T20 |
 
 DelegationV1 以外の旧形式(wireSign v1 など)の読み取りをいつ終えるかも決まっていない。Q2 はそこに広げない。
@@ -130,8 +137,8 @@ DelegationV1 以外の旧形式(wireSign v1 など)の読み取りをいつ終�
 
 | 言語 | 場所 | 対象 | 実行 |
 |---|---|---|---|
-| TypeScript | [prototypes/auth/ts](../../../prototypes/auth/ts) | 3 ファイルすべて | `node prototypes/auth/ts/run.ts` |
-| Rust | [prototypes/auth/rust](../../../prototypes/auth/rust) | 3 ファイルすべて(Noise は `snow`) | `cargo test --locked --manifest-path prototypes/auth/rust/Cargo.toml` |
+| TypeScript | [prototypes/auth/ts](../../../prototypes/auth/ts) | 認証の 5 ファイルと `signed-envelope-v2.json`、`canonical-json.json` | `node prototypes/auth/ts/run.ts` |
+| Rust | [prototypes/auth/rust](../../../prototypes/auth/rust) | 同上(Noise は `snow`) | `cargo test --locked --manifest-path prototypes/auth/rust/Cargo.toml` |
 | Go | [internal/authdraft](../../../internal/authdraft) | Grant と状態記録(mistsign に関わる部分) | `go test ./internal/authdraft` |
 
 TypeScript は、型の除去が有効な Node.js 22.18 以降で動く(配布元によっては無効になっている。その場合は公式のビルドを使う)。

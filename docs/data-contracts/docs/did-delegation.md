@@ -1,5 +1,9 @@
 # DID 委譲チェーン v1
 
+> **DelegationV1 は旧形式。** [Grant](../../plans/auth/grant.md) を実装した版からは発行せず、本人の根拠にもしない。この文書の
+> DelegationV1 の規則は、過去のデータとファイル署名を読むときのもの。[ペアリング](#経路a-ペアリングmistlib-ルーム経由推奨)は
+> v2 に改め、Grant を渡す。
+
 [did-identity.md](did-identity.md) の共有 DID は「同一オリジンに閉じた1つの did:key」であり、
 別ブラウザ・別マシン・dev環境(別ポート)では別 DID になるため「同一人物」を表現できない。
 
@@ -22,11 +26,16 @@ mistl の `src/identity/delegation.rs` / `src/identity/pairing.rs`。
 
 | キー | ストレージ | 所有者 | スキーマ |
 |---|---|---|---|
-| `tc-shared-did-delegation-v1` | localStorage(アプリ名プレフィックスなし) | 共同所有(全 tc-* アプリ) | `DelegationV1` の JSON 文字列 |
+| `tc-shared-did-delegation-v1` | localStorage(アプリ名プレフィックスなし) | 共同所有(全 tc-* アプリ) | 旧形式。`DelegationV1` の JSON 文字列。新しく書かない |
+| `tc-shared-did-grants-v1` | 同上 | 同上 | `GrantV1` の配列の JSON 文字列。64 個まで |
 
 `tc-shared-llm-config-v1` と同じ「共同所有・ロックなし・last-write-wins」パターン。
 CID 間接参照(`tc-shared-did-identity-cid-v1` 方式)は使わない ―― 委譲レコードは数百バイトで、
 mistlib 未初期化でも読めることに価値があるため、値を直接 localStorage に置く。
+
+`tc-shared-did-grants-v1` の Grant は秘密ではない(受け手の鍵が無ければ使えない)。足すときは期限切れを除き、発行者・受け手・`rel`・
+用途・操作・資源が同じものを置き換える。使う前に毎回検証する。旧キーに委譲があって使える Grant が無ければ、ペアリングの
+やり直しを案内する。
 
 値が壊れている・期限切れ・`leaf` がこのオリジンの DID と一致しない場合、読み手は
 **キーを消さずに単に無視する**(別デバイス/別 leaf 向けの委譲を上書きしないため)。
@@ -91,6 +100,8 @@ Rust 側は `Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)` が同じ�
 
 ### 受信側
 
+次は旧形式の規則。Grant を実装した版では、手順 5 の代わりに送信者を leaf とし、「旧形式」と示す。
+
 ```
 1. 従来どおり fromId(= leaf)の署名を検証。失敗なら破棄。
 2. delegation が無ければ、送信者は fromId。終了(従来動作)。
@@ -136,11 +147,11 @@ Host 検証)なので、`tik-choco.github.io` のブラウザから直接は叩�
 ペアリング**が最も摩擦の少ない経路になる。
 
 ```
-mistl:    mistl key pair --ttl 60d
+mistl:    mistl key pair
           → ペアリングコード XXXX-XXXX-XXXX-XXXX を表示、導出ルームに join して待機
 ブラウザ:  コードを入力 → 同じルームに join → leaf DID を送る
-mistl:    コード由来の MAC を検証 → DelegationV1 を署名して返す → セッション終了
-ブラウザ:  MAC と署名を検証 → tc-shared-did-delegation-v1 に保存
+mistl:    コード由来の MAC を検証 → 用途ごとの Grant を署名して返す → セッション終了
+ブラウザ:  MAC と Grant を検証 → tc-shared-did-grants-v1 に保存
 ```
 
 #### ペアリングコード
@@ -164,7 +175,7 @@ mistl:    コード由来の MAC を検証 → DelegationV1 を署名して返�
 
 ルームIDがコード由来なので、**コードを知らない者はルームを見つけられない**。
 
-#### メッセージ
+#### メッセージ(v2)
 
 JSON を UTF-8 バイト列にして mistlib の raw メッセージとして**ルームへブロードキャスト**する
 (mistlib はブロードキャストを送信者自身へループバックしないので、2ピアなら双方向
@@ -172,24 +183,25 @@ JSON を UTF-8 バイト列にして mistlib の raw メッセージとして**�
 
 ```ts
 type PairRequest = {
-  v: 1
+  v: 2
   type: 'tc-did-pair:request'
   leaf: string     // ブラウザ側の did:key
   nonce: string    // 32桁の小文字hex(16バイト乱数)
   app: string      // 'tc-storage' 等。ログ/確認表示用
+  use: string[]    // 求める用途。1〜16 個、重複なし
   mac: string
 }
 
 type PairResponse = {
-  v: 1
+  v: 2
   type: 'tc-did-pair:response'
-  nonce: string            // リクエストの nonce をそのまま返す
-  delegation: DelegationV1
+  nonce: string    // リクエストの nonce をそのまま返す
+  grants: GrantV1[]
   mac: string
 }
 
 type PairError = {
-  v: 1
+  v: 2
   type: 'tc-did-pair:error'
   nonce: string
   code: 'expired' | 'rejected' | 'internal'
@@ -198,10 +210,28 @@ type PairError = {
 }
 ```
 
+[Grant](../../plans/auth/grant.md) を渡す。`delegation: DelegationV1` を返す v1 のメッセージは、送らず、受け付けない。
+部屋とコードの導出は v1 と同じなので、旧版の mistl とのペアリングは時間切れになる。上に無いフィールドは無視するが、MAC の
+対象には含める。
+
+**用途**: ブラウザの既定の要求は `chat`、`profile`、`ai`、`escrow`。`tunnel`、`file-sign`、`agreement` は、利用者が
+選んだときだけ足す。mistl は求められた用途と `app` を画面に示し、利用者が認めたものだけを発行する。要求より少なくてよい。
+知らない用途は発行しない。1 つも発行しなければ `rejected` を返す。
+
+**受け取り**: ブラウザは、自分の `nonce` で MAC の正しいレスポンスについて、`grants` が次をすべて満たすことを確かめる。
+1 つでも満たさなければ、全部を捨ててペアリングを失敗で終える。
+
+- 1 個以上で、要求した用途の数以下。用途は要求したもので、用途ごとに 1 つまで
+- 形が正しく、`rel` が `device`、`par` が `null`、`aud` が自分の `leaf`、`iss` の署名が正しい
+- `iss` がすべて同じ
+- 今使える(`nbf - 120000 <= now < exp`)
+
 `mac` = `base64url_nopad(HMAC-SHA256(MAC鍵, utf8(stableStringify(メッセージから mac を除いたもの))))`。
 
+- MAC の対象は、キーを UTF-16 コード単位の順に並べた JSON。文字列と整数だけなので、[正規 JSON](signed-envelope-v2.md#正規-json-canonical-json) と同じ
+  バイト列になる。鍵の導出の `tc-did-pair-v1` は v2 でも変えない。
 - リクエストの MAC は「送り手がコードを知っている」ことを証明する。これが無いと、
-  ルームに紛れ込んだ第三者が自分の leaf への委譲を騙し取れる。
+  ルームに紛れ込んだ第三者が自分の leaf への Grant を騙し取れる。
 - レスポンスの MAC は「返してきたのがコードを表示した本人の mistl だ」ことを証明する。
 - 双方とも **MAC 検証に失敗したメッセージは黙って捨てる**(エラーも返さない)。
 
@@ -213,7 +243,7 @@ type PairError = {
 | ブラウザ側のリクエスト再送間隔 | 3 秒(相手の join が遅れることがあるため) |
 | ブラウザ側の全体タイムアウト | 60 秒 |
 
-セッションは**ワンショット**: mistl は委譲を1件発行したらルームを離脱してコードを無効化する。
+セッションは**ワンショット**: mistl は 1 台に発行したらルームを離脱してコードを無効化する。
 タイムアウト時も同様に離脱する。
 
 ### 経路B: 手動転送(コピペ / QR)
@@ -221,11 +251,12 @@ type PairError = {
 mistlib を使わない・使えない場合のフォールバック。
 
 ```
-mistl key delegate --leaf did:key:z... --ttl 60d
-→ DelegationV1 の JSON を標準出力
+mistl key delegate --leaf did:key:z...
+→ Grant の配列の JSON を標準出力
 ```
 
-ユーザーがブラウザ側アプリに貼り付け、アプリが `tc-shared-did-delegation-v1` へ保存する。
+ユーザーがブラウザ側アプリに貼り付け、アプリが経路A の「受け取り」と同じ検査をして `tc-shared-did-grants-v1` へ保存する。
+MAC が無いので、発行者の DID を画面に示して確かめてもらう。
 
 ## 失効(ファイル署名)
 

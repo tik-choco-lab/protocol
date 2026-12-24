@@ -1,5 +1,5 @@
-// Fixtures for the auth specs (docs/plans/auth/*.md): session (final), grant and
-// state records (drafts). Imported by gen-test-vectors.mjs, which passes the shared
+// Fixtures for the auth specs (docs/plans/auth/*.md): session (final), grant, state
+// records, pairing and capability messages (drafts). Imported by gen-test-vectors.mjs, which passes the shared
 // canonical-JSON / Ed25519 helpers. Test keys only; the Noise code below exists
 // to pin bytes with fixed ephemeral keys and must never be used in a product.
 
@@ -79,7 +79,7 @@ export function authVectors(h) {
   }
 
   const newStore = (knownRoots) => ({ known: new Set(knownRoots), roots: new Map() });
-  const emptyRoot = () => ({ records: new Map(), conflicts: new Set(), conflict: false, latest: null,
+  const emptyRoot = () => ({ records: new Map(), conflicts: new Set(), conflict: false, evidence: [], latest: null,
     devices: new Map(), grants: new Map(), commitments: new Set(), preds: new Map() });
   /** Derived from everything seen, so it cannot depend on arrival order. */
   function succession(store, root) {
@@ -104,12 +104,17 @@ export function authVectors(h) {
     if (r.next !== null) s.commitments.add(r.next);
     if (r.pred) union(s.preds, r.pred.root, r.pred.at);
     const kept = [...s.records.values()];
-    const clash = kept.some((o) => {
+    const clash = kept.find((o) => {
       const [low, high] = o.seq < r.seq ? [o, r] : [r, o];
       return o.seq === r.seq || (o.seq === r.seq - 1 && o.digest !== r.prev) || (o.seq === r.seq + 1 && o.prev !== digest) ||
         (low.next !== null && high.next !== low.next) || canonical(o.pred) !== canonical(r.pred);
     });
-    if (clash) { s.conflict = true; s.conflicts.add(digest); return { outcome: 'conflict', digest }; }
+    if (clash) {
+      if (!s.conflict) s.evidence = [clash, { ...r, digest }];
+      s.conflict = true;
+      s.conflicts.add(digest);
+      return { outcome: 'conflict', digest };
+    }
     s.records.set(r.seq, { ...r, digest });
     if (s.latest && s.latest.seq > r.seq) return { outcome: 'stale', digest };
     s.latest = { ...r, digest };
@@ -864,7 +869,250 @@ export function authVectors(h) {
     return { spec: 'mistl peer session v1', status: 'final', note: NOTE, keys, pattern: 'Noise_XX_25519_ChaChaPoly_SHA256', cases: rows };
   }
 
-  return { 'auth-session-v1.json': sessionVectors(), 'auth-grant-v1.json': grantVectors(), 'auth-state-v1.json': stateVectors() };
+  // ---------------------------------------------------------------- pairing
+  // Room, code and MAC: docs/data-contracts/docs/did-delegation.md. The labels keep their v1 name.
+  const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  function derivePairing(code) {
+    const normalized = [...code.toUpperCase().replace(/[IL]/g, '1').replace(/O/g, '0')].filter((c) => ALPHABET.includes(c)).join('');
+    requireThat(normalized.length === 16, 'code');
+    return { normalized, roomId: `tc-did-pair-${sha256(utf8(`tc-did-pair-v1|room|${normalized}`)).slice(0, 32)}` };
+  }
+  const pairingMac = (code, message) => createHmac('sha256', Buffer.from(sha256(utf8(`tc-did-pair-v1|mac|${derivePairing(code).normalized}`)), 'hex'))
+    .update(canonical(without(message, 'mac'))).digest('base64url');
+  const sealPair = (code, message) => canonical({ ...message, mac: pairingMac(code, message) });
+
+  function openPairing(input, types) {
+    let m;
+    try { m = JSON.parse(input); } catch { reject('message'); }
+    requireThat(object(m) && m.v === 2 && types.includes(m.type) && typeof m.mac === 'string', 'message');
+    return m;
+  }
+  function readPairRequest({ code, message }) {
+    const m = openPairing(message, ['tc-did-pair:request']);
+    requireThat(m.mac === pairingMac(code, m), 'mac');
+    requireThat(validDid(m.leaf) && hex(m.nonce, 32) && typeof m.app === 'string' && Array.isArray(m.use) && m.use.length >= 1 &&
+      m.use.length <= 16 && m.use.every((u) => typeof u === 'string') && new Set(m.use).size === m.use.length, 'schema');
+    return { accepted: true, leaf: m.leaf, app: m.app, use: m.use };
+  }
+  function readPairResponse({ code, message, leaf, nonce, use, now }) {
+    const m = openPairing(message, ['tc-did-pair:response', 'tc-did-pair:error']);
+    requireThat(m.nonce === nonce, 'nonce');
+    requireThat(m.mac === pairingMac(code, m), 'mac');
+    if (m.type === 'tc-did-pair:error') return { accepted: true, error: m.code };
+    requireThat(Array.isArray(m.grants) && m.grants.length >= 1 && m.grants.length <= use.length, 'grants');
+    const seen = new Set();
+    for (const item of m.grants) {
+      const links = object(item) ? actualResult(() => parseGrant(utf8(canonical(item)))) : [];
+      const [g] = Array.isArray(links) ? links : [];
+      requireThat(g && links.length === 1 && g.rel === 'device' && g.aud === leaf && g.iss === m.grants[0].iss && use.includes(g.use) &&
+        !seen.has(g.use) && now >= g.nbf - 2 * MIN && now < g.exp && checkSignature(g.iss, grantSigning(g), g.sig), 'grants');
+      seen.add(g.use);
+    }
+    return { accepted: true, root: m.grants[0].iss, use: [...seen] };
+  }
+
+  function pairingVectors() {
+    const code = '0123456789ABCDEF', other = '0123456789ABCDEG', nonce = gid(0x5a), now = T0 + HOUR;
+    const rows = [];
+    const run = { derive: (x) => ({ accepted: true, ...derivePairing(x.code) }), request: readPairRequest, response: readPairResponse };
+    const add = (kind, id, input, want = 'ok') => {
+      const expected = actualResult(() => run[kind](input));
+      assert.equal(expected.accepted ? 'ok' : expected.reason, want, id);
+      rows.push({ id, kind, input, expected });
+    };
+    add('derive', 'code', { code });
+    add('derive', 'code-as-typed', { code: ' o123-4567_89ab-cdef ' });
+    add('derive', 'code-look-alikes', { code: 'OIL3-4567-89AB-CDEF' });
+    add('derive', 'code-too-short', { code: code.slice(1) }, 'code');
+    add('derive', 'code-too-long', { code: code + '0' }, 'code');
+
+    const request = { v: 2, type: 'tc-did-pair:request', leaf: alicePhone.did, nonce, app: 'tc-example', use: ['chat', 'profile', 'ai', 'escrow'] };
+    const ask = (id, fields, want, message = sealPair(code, { ...request, ...fields })) => add('request', id, { code, message }, want);
+    ask('request', {});
+    ask('request-other-key-order', {}, 'ok', JSON.stringify({ ...request, mac: pairingMac(code, request) }, null, 2));
+    ask('request-heavy-purpose', { use: ['tunnel'] });
+    ask('request-unknown-purpose', { use: ['chat', 'future'] });
+    ask('request-unknown-field-is-in-mac', { extra: { Z: 1, a: 'é' } });
+    ask('request-unknown-field-added-later', {}, 'mac', canonical({ ...request, mac: pairingMac(code, request), extra: 1 }));
+    ask('request-other-code', {}, 'mac', sealPair(other, request));
+    ask('request-modified-leaf', {}, 'mac', canonical({ ...request, leaf: stranger.did, mac: pairingMac(code, request) }));
+    ask('request-without-mac', {}, 'message', canonical(request));
+    ask('request-version-1', { v: 1 }, 'message');
+    ask('request-is-response', { type: 'tc-did-pair:response' }, 'message');
+    ask('request-not-json', {}, 'message', '{');
+    ask('request-weak-leaf', { leaf: weakDid }, 'schema');
+    ask('request-uppercase-nonce', { nonce: nonce.toUpperCase() }, 'schema');
+    ask('request-no-purpose', { use: [] }, 'schema');
+    ask('request-repeated-purpose', { use: ['chat', 'chat'] }, 'schema');
+    const { use: _use, ...withoutUse } = request;
+    ask('request-without-purposes', {}, 'schema', sealPair(code, withoutUse));
+
+    const profile = { id: gid(0x11), use: 'profile', act: ['publish'] };
+    const g = (f, key = alice, aud = alicePhone) => grant(key, aud, f);
+    const wait = { code, leaf: alicePhone.did, nonce, use: request.use, now };
+    const response = (grants) => ({ v: 2, type: 'tc-did-pair:response', nonce, grants });
+    const take = (id, grants, want, ctx = {}, message = sealPair(code, response(grants))) => add('response', id, { ...wait, message, ...ctx }, want);
+    take('response', [g(), g(profile)]);
+    take('response-other-key-order', [g()], 'ok', {}, JSON.stringify({ ...response([g()]), mac: pairingMac(code, response([g()])) }, null, 2));
+    take('response-start-skew-limit', [g()], 'ok', { now: T0 - 2 * MIN });
+    take('response-before-start', [g()], 'grants', { now: T0 - 2 * MIN - 1 });
+    take('response-last-millisecond', [g()], 'ok', { now: T0 + 7 * DAY - 1 });
+    take('response-expired', [g()], 'grants', { now: T0 + 7 * DAY });
+    take('response-no-grant', [], 'grants');
+    take('response-purpose-not-requested', [g()], 'grants', { use: ['ai'] });
+    take('response-more-than-requested', [g(), g(profile)], 'grants', { use: ['chat'] });
+    take('response-purpose-twice', [g(), g({ id: gid(0x12), res: 'room-jp' })], 'grants');
+    take('response-two-issuers', [g(), g(profile, bob)], 'grants');
+    take('response-one-bad-grant-refuses-all', [g(), { ...g(profile), res: 'room-jp' }], 'grants');
+    take('response-other-leaf', [g({}, alice, bobLaptop)], 'grants');
+    take('response-guest', [g({ rel: 'guest', use: 'ai', act: ['infer'] })], 'grants');
+    const viaGuest = grant(bob, bobLaptop, { rel: 'device', use: 'ai', act: ['infer'], par: grant(alice, bob, { rel: 'guest', use: 'ai', act: ['infer'] }) });
+    take('response-with-parent', [viaGuest], 'grants', { leaf: bobLaptop.did });
+    take('response-grant-as-text', [canonical(g())], 'grants');
+    const v1 = { v: 1, root: alice.did, leaf: alicePhone.did, iat: iso(T0), exp: iso(T0 + 60 * DAY) };
+    const delegation = { ...v1, sig: signText(alice, canonical(v1)) };
+    take('response-delegation-v1-as-grant', [delegation], 'grants');
+    take('response-delegation-v1', [], 'grants', {}, sealPair(code, { v: 2, type: 'tc-did-pair:response', nonce, delegation }));
+    take('response-version-1', [], 'message', {}, sealPair(code, { v: 1, type: 'tc-did-pair:response', nonce, delegation }));
+    take('response-other-nonce', [g()], 'nonce', { nonce: gid(0x5b) });
+    take('response-other-code', [g()], 'mac', {}, sealPair(other, response([g()])));
+    take('response-modified-grants', [], 'mac', {}, canonical({ ...response([g(profile)]), mac: pairingMac(code, response([g()])) }));
+    const refused = (c) => ({ v: 2, type: 'tc-did-pair:error', nonce, code: c, message: 'No.' });
+    take('error', [], 'ok', {}, sealPair(code, refused('rejected')));
+    take('error-other-code', [], 'mac', {}, sealPair(other, refused('rejected')));
+    take('error-version-1', [], 'message', {}, sealPair(code, { ...refused('rejected'), v: 1 }));
+    check(rows, (c) => run[c.kind](c.input));
+    return { spec: 'tc-did-pair v2 (draft)', status: 'draft', note: NOTE, keys, cases: rows };
+  }
+
+  // ----------------------------------------------------- capability messages
+  const MESSAGE_FIELDS = { have: 'states', want: 'roots', state: 'records', grant: 'grants' };
+  function parseMessage(raw) {
+    requireThat(raw.length <= 512 * 1024, 'size');
+    const m = strictParse(raw);
+    requireThat(object(m) && m.t === 'mist-auth' && m.v === 1 && typeof m.type === 'string' && own(MESSAGE_FIELDS, m.type), 'schema');
+    const field = MESSAGE_FIELDS[m.type], list = m[field];
+    const max = ['have', 'want'].includes(m.type) ? 64 : 8;
+    const valid = { want: validDid, state: (x) => typeof x === 'string', grant: (x) => typeof x === 'string',
+      have: (x) => exactKeys(x, ['root', 'seq', 'digest', 'conflict']) && validDid(x.root) && uint(x.seq) && hex(x.digest, 64) &&
+        Array.isArray(x.conflict) && x.conflict.length <= 2 && x.conflict.every((d) => hex(d, 64)) }[m.type];
+    requireThat(exactKeys(m, ['t', 'v', 'type', field]) && Array.isArray(list) && list.length <= max && list.every(valid), 'schema');
+    return { type: m.type, list };
+  }
+
+  /** What to send about a root: the latest, both sides of the first conflict, older ones with otherwise missing revocations. */
+  function recordsToShare(s) {
+    const ids = (r) => [...r.revoked.devices.map((d) => d.did), ...r.revoked.grants.map((x) => x.id)];
+    const covered = new Set(ids(s.latest));
+    const older = [...s.records.values()].sort((a, b) => b.seq - a.seq).filter((r) => {
+      const missing = ids(r).filter((id) => !covered.has(id));
+      missing.forEach((id) => covered.add(id));
+      return missing.length > 0;
+    });
+    return [...new Set([s.latest, ...s.evidence, ...older].map((r) => r.digest))].sort();
+  }
+
+  /** `sends` lists record digests; `opens` is the have and want sent when a session starts. */
+  function runExchange({ knownRoots, sharedRoots, now, records, message }) {
+    const store = newStore(knownRoots);
+    for (const record of records) merge(store, utf8(record), now);
+    const held = (root) => store.roots.get(root);
+    if (message === null) {
+      return { accepted: true, have: sharedRoots.filter(held).map((root) => ({ root, seq: held(root).latest.seq, digest: held(root).latest.digest,
+        conflict: held(root).evidence.map((r) => r.digest).sort() })), want: sharedRoots.filter((root) => !held(root)) };
+    }
+    const m = parseMessage(utf8(message));
+    const want = [], sends = {};
+    const send = (root) => { sends[root] = recordsToShare(held(root)); };
+    if (m.type === 'want') for (const root of m.list) if (sharedRoots.includes(root) && held(root)) send(root);
+    if (m.type === 'have') {
+      for (const x of m.list) {
+        if (!sharedRoots.includes(x.root)) continue;
+        const s = held(x.root), has = (d) => [...s.records.values(), ...s.evidence].some((r) => r.digest === d) || s.conflicts.has(d);
+        if (!s || (x.seq >= s.latest.seq && !has(x.digest)) || (!s.conflict && x.conflict.some((d) => !has(d)))) want.push(x.root);
+        if (s && (s.latest.seq > x.seq || (s.conflict && x.conflict.length === 0) ||
+          (s.latest.seq === x.seq && s.latest.digest !== x.digest && !x.conflict.includes(s.latest.digest)))) send(x.root);
+      }
+    }
+    return { accepted: true, want: want.sort(), sends };
+  }
+
+  function messageVectors() {
+    const rows = [];
+    const run = { parse: (x) => { const { type, list } = parseMessage(utf8(x.message.padEnd(x.padTo ?? 0))); return { accepted: true, type, count: list.length }; }, exchange: runExchange };
+    const add = (kind, id, input, want) => {
+      const expected = actualResult(() => run[kind](input));
+      if (typeof want === 'string') assert.equal(expected.accepted ? 'ok' : expected.reason, want, id);
+      else assert.deepEqual({ ...expected, accepted: undefined }, { ...want, accepted: undefined }, id);
+      rows.push({ id, kind, input, expected });
+    };
+    const msg = (type, list, extra = {}) => canonical({ t: 'mist-auth', v: 1, type, [MESSAGE_FIELDS[type]]: list, ...extra });
+    const parse = (id, message, want = 'ok', fields = {}) => add('parse', id, { message, ...fields }, want);
+    const entry = (r, conflict = []) => ({ root: r.root, seq: r.seq, digest: digestOf(r), conflict });
+    const did = (n) => fixtureKey(n).did;
+    parse('have', msg('have', [entry(s2), entry(state(bob))]));
+    parse('have-nothing', msg('have', []));
+    parse('have-conflict', msg('have', [entry(s2, [digestOf(s2), digestOf(s2b)])]));
+    parse('want', msg('want', [alice.did]));
+    parse('state', msg('state', [canonical(s1)]));
+    parse('grant', msg('grant', [canonical(grant(alice, alicePhone))]));
+    parse('unreadable-item-does-not-refuse-the-message', msg('grant', ['{', canonical(grant(alice, alicePhone))]));
+    parse('noncanonical-message', JSON.stringify(JSON.parse(msg('want', [alice.did])), null, 2));
+    parse('want-64', msg('want', Array.from({ length: 64 }, (_, i) => did(i + 1))));
+    parse('want-65', msg('want', Array.from({ length: 65 }, (_, i) => did(i + 1))), 'schema');
+    parse('grants-9', msg('grant', Array(9).fill('{}')), 'schema');
+    parse('records-9', msg('state', Array(9).fill('{}')), 'schema');
+    parse('grant-as-object', msg('grant', [grant(alice, alicePhone)]), 'schema');
+    parse('record-as-object', msg('state', [s1]), 'schema');
+    parse('other-tag', msg('want', [], { t: 'mistl-cap-present-v1' }), 'schema');
+    parse('unknown-version', msg('want', [], { v: 2 }), 'schema');
+    parse('unknown-type', canonical({ t: 'mist-auth', v: 1, type: 'delete', roots: [] }), 'schema');
+    parse('inherited-name-as-type', canonical({ t: 'mist-auth', v: 1, type: 'constructor', roots: [] }), 'schema');
+    parse('unknown-field', msg('want', [], { note: 'x' }), 'schema');
+    parse('field-of-other-type', canonical({ t: 'mist-auth', v: 1, type: 'want', states: [] }), 'schema');
+    parse('weak-root', msg('want', [weakDid]), 'schema');
+    parse('have-without-conflict-field', msg('have', [without(entry(s1), 'conflict')]), 'schema');
+    parse('have-three-conflicts', msg('have', [entry(s1, [s1, s2, s2b].map(digestOf))]), 'schema');
+    parse('have-uppercase-digest', msg('have', [{ ...entry(s1), digest: digestOf(s1).toUpperCase() }]), 'schema');
+    parse('duplicate-key', msg('want', []).replace('{', '{"v":1,'), 'duplicate-key');
+    parse('not-an-object', '[]', 'schema');
+    parse('message-512-kib', msg('want', []), 'ok', { padTo: 512 * 1024 });
+    parse('message-over-512-kib', msg('want', []), 'size', { padTo: 512 * 1024 + 1 });
+
+    const now = T0 + 6 * HOUR, b1 = state(bob), all = [alice.did, bob.did];
+    const ex = (id, records, message, want, shared = [alice.did]) => add('exchange', id,
+      { knownRoots: all, sharedRoots: shared, now, records: records.map(canonical), message }, want);
+    const have = (...list) => msg('have', list);
+    const sent = (...list) => ({ [list[0].root]: list.map(digestOf).sort() });
+    const pairOf = (a, b) => [digestOf(a), digestOf(b)].sort();
+    ex('open', [s1, s2], null, { have: [entry(s2)], want: [bob.did] }, all);
+    ex('open-with-conflict', [s2, s2b], null, { have: [entry(s2, pairOf(s2, s2b))], want: [] });
+    ex('open-does-not-name-other-roots', [s1, b1], null, { have: [entry(s1)], want: [] });
+    ex('peer-has-the-same', [s2], have(entry(s2)), { want: [], sends: {} });
+    ex('peer-is-ahead', [s1], have(entry(s2)), { want: [alice.did], sends: {} });
+    ex('peer-is-behind', [s1, s2], have(entry(s1)), { want: [], sends: sent(s2) });
+    ex('unknown-to-me', [], have(entry(s1)), { want: [alice.did], sends: {} });
+    ex('same-number-other-digest', [s2], have(entry(s2b)), { want: [alice.did], sends: sent(s2) });
+    ex('peer-saw-a-conflict', [s2], have(entry(s2, pairOf(s2, s2b))), { want: [alice.did], sends: {} });
+    ex('peer-missed-a-conflict', [s2, s2b], have(entry(s2)), { want: [], sends: sent(s2, s2b) });
+    ex('both-saw-the-conflict', [s2, s2b], have(entry(s2b, pairOf(s2, s2b))), { want: [], sends: {} });
+    ex('root-not-shared-in-have', [s2, b1], have(entry(s1), entry(b1)), { want: [], sends: sent(s2) });
+    ex('unknown-root-not-shared-in-have', [], have(entry(b1)), { want: [], sends: {} });
+    ex('want-held', [s1, s2], msg('want', [alice.did]), { want: [], sends: sent(s2) });
+    ex('want-not-held', [], msg('want', [alice.did]), { want: [], sends: {} });
+    ex('want-not-shared', [b1], msg('want', [bob.did]), { want: [], sends: {} });
+    ex('want-with-conflict', [s1, s2, s2b], msg('want', [alice.did]), { want: [], sends: sent(s2, s2b) });
+    ex('want-with-forgotten-revocation', [s1, s2, s3], msg('want', [alice.did]), { want: [], sends: sent(s3, s2) });
+    ex('repeated-want', [s1], msg('want', [alice.did, alice.did]), { want: [], sends: sent(s1) });
+    check(rows, (c) => run[c.kind](c.input));
+    return { spec: 'mist-auth v1 (draft)', status: 'draft', note: NOTE, keys, cases: rows };
+  }
+
+  return {
+    files: { 'auth-session-v1.json': sessionVectors(), 'auth-grant-v1.json': grantVectors(), 'auth-state-v1.json': stateVectors(),
+      'auth-pairing-v2.json': pairingVectors(), 'auth-message-v1.json': messageVectors() },
+    grants: { parseGrant, verifyGrant, grant, state, people },
+  };
 }
 
 function permutations(list) {

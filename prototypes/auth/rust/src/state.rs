@@ -191,6 +191,51 @@ impl Root {
         self.evidence.is_some()
     }
 
+    /// Number and digest of the record with the highest number.
+    pub fn latest(&self) -> (i64, &str) {
+        let (seq, record) = self.records.last_key_value().unwrap();
+        (*seq, &record.digest)
+    }
+
+    /// Digests of the first two contradicting records, ascending.
+    pub fn conflict(&self) -> Vec<&str> {
+        let mut digests: Vec<_> = self.evidence.iter().flatten().map(|r| &*r.digest).collect();
+        digests.sort_unstable();
+        digests
+    }
+
+    pub fn holds(&self, digest: &str) -> bool {
+        let evidence = self.evidence.iter().flatten();
+        self.records
+            .values()
+            .chain(evidence)
+            .any(|r| r.digest == digest)
+    }
+
+    /// Digests of the records that a peer needs, ascending.
+    pub fn to_share(&self) -> BTreeSet<&str> {
+        let ids = |record: &'_ Record| -> Vec<String> {
+            let devices = record.revocations("devices").iter().map(|e| &e["did"]);
+            let grants = record.revocations("grants").iter().map(|e| &e["id"]);
+            devices.chain(grants).map(Value::to_string).collect()
+        };
+        let (_, latest) = self.records.last_key_value().unwrap();
+        let mut shared = BTreeSet::new();
+        let mut covered = BTreeSet::new();
+        for record in std::iter::once(latest).chain(self.evidence.iter().flatten()) {
+            shared.insert(&*record.digest);
+            covered.extend(ids(record));
+        }
+        for record in self.records.values().rev() {
+            let ids = ids(record);
+            if ids.iter().any(|id| !covered.contains(id)) {
+                shared.insert(&*record.digest);
+                covered.extend(ids);
+            }
+        }
+        shared
+    }
+
     fn snapshot<'a>(&self, successors: impl Iterator<Item = (&'a str, i64)>) -> Value {
         let (_, latest) = self.records.last_key_value().unwrap();
         let successors: Vec<_> = successors.collect();

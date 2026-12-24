@@ -175,7 +175,7 @@ export class StateStore {
 
     const conflict = [...store.history.values()].find(previous => conflicts(previous, entry));
     if (conflict) {
-      store.evidence = [conflict, entry];
+      store.evidence ??= [conflict, entry];
       return { outcome: 'conflict', digest };
     }
 

@@ -224,6 +224,28 @@ function validDelegation(d, from, person, at) {
     checkSignature(d.root, delegationPayload(d), d.sig);
 }
 
+const auth = authVectors({ canonical, strictParse, fixtureKey, publicFixture, keyFromDid, fromBase58, decodeB64url, signText,
+  checkSignature, requireThat, reject, actualResult, object, own, uint, utf8, sha256, base58,
+  signBytes: (key, bytes) => sign(null, bytes, key.privateKey),
+  verifyBytes: (did, bytes, signature) => {
+    try { return verify(null, bytes, keyFromDid(did), decodeB64url(signature, 64)); } catch { return false; }
+  } });
+
+// The operation that an envelope stands for. tc:test is the fixtures' own type.
+const segment = (text) => [...utf8(text)].map((b) => (/[A-Za-z0-9._~:-]/.test(String.fromCharCode(b)) ? String.fromCharCode(b) :
+  `%${b.toString(16).toUpperCase().padStart(2, '0')}`)).join('');
+function grantRequest(e) {
+  if (e.type === 'tc:profile') return { use: 'profile', act: 'publish', res: '*' };
+  if (e.type === 'tc:avatar') return e.kind === 'peer' ? { use: 'profile', act: 'publish', res: segment(e.roomId) } : null;
+  return e.type === 'tc:test' ? { use: 'chat', act: 'post', res: segment(e.kind === 'peer' ? e.roomId : e.collection) } : null;
+}
+function validGrant(e, context) {
+  const g = e.grant, request = grantRequest(e);
+  if (!request || g.rel !== 'device' || g.par !== null || g.iss !== e.personId || g.aud !== e.fromId || own(g, 'lim')) return false;
+  return actualResult(() => auth.grants.verifyGrant(utf8(canonical(g)), { ...request, at: e.kind === 'record' ? e.ts : context.now, now: context.now,
+    timeProven: false, holder: e.fromId, verifier: context.verifier, trustedRoots: [], states: context.states })).accepted;
+}
+
 const cidPattern = /^[A-Za-z0-9:_-]{1,128}$/;
 const sealedRefPattern = /^([A-Za-z0-9:_-]{1,84})\.([A-Za-z0-9_-]{43})$/;
 function parseRef(value) {
@@ -300,7 +322,10 @@ function verifyEnvelope(input, context) {
     idField(e.type) && typePattern.test(e.type) && uint(e.ts) && object(e.body), 'schema');
   try { keyFromDid(e.fromId); keyFromDid(e.personId); decodeB64url(e.signature, 64); }
   catch { reject('schema'); }
-  if (own(e, 'delegation')) requireThat(object(e.delegation) && byteLen(canonical(e.delegation)) <= 1024, 'schema');
+  requireThat(!own(e, 'delegation') || !own(e, 'grant'), 'schema');
+  for (const [key, max] of [['delegation', 1024], ['grant', 2048]]) {
+    if (own(e, key)) requireThat(object(e[key]) && byteLen(canonical(e[key])) <= max, 'schema');
+  }
   if (e.kind === 'record') {
     requireThat(peerFields.every((k) => !own(e, k)) && idField(e.collection) && idField(e.recordId) && uint(e.rev) && e.rev > 0 &&
       ['put', 'delete'].includes(e.op), 'schema');
@@ -315,9 +340,12 @@ function verifyEnvelope(input, context) {
     requireThat(Math.abs(context.now - e.ts) <= WINDOW, 'freshness');
   }
   requireThat(checkSignature(e.fromId, signingString(e), e.signature), 'signature');
-  const delegated = own(e, 'delegation');
-  if (delegated) requireThat(validDelegation(e.delegation, e.fromId, e.personId, e.kind === 'record' ? e.ts : context.now), 'delegation');
+  const delegated = own(e, 'grant'), legacyDelegation = own(e, 'delegation');
+  if (delegated) requireThat(validGrant(e, context), 'grant');
+  else if (legacyDelegation) requireThat(validDelegation(e.delegation, e.fromId, e.personId, e.kind === 'record' ? e.ts : context.now), 'delegation');
   else requireThat(e.personId === e.fromId, 'person');
+  // A DelegationV1 no longer says who acts: the device speaks for itself.
+  const person = legacyDelegation ? e.fromId : e.personId;
   const hash = digest(e);
   if (e.kind === 'peer') {
     requireThat(!context.seenNonces.some((n) => n.roomId === e.roomId && n.peerId === e.peerId && n.fromId === e.fromId &&
@@ -327,14 +355,14 @@ function verifyEnvelope(input, context) {
   // Application rules for the real tc:profile / tc:avatar types. tc:test is
   // a fixture-only type whose application explicitly allows the test writer.
   if (e.type === 'tc:profile') {
-    requireThat(e.kind === 'record' && e.collection === 'tc:profile' && e.recordId === e.personId && e.op === 'put', 'profile-authorisation');
+    requireThat(e.kind === 'record' && e.collection === 'tc:profile' && e.recordId === person && e.op === 'put', 'profile-authorisation');
     requireThat(input.length <= PEER_MAX, 'profile-size');
     validateProfile(e.body);
   } else if (e.type === 'tc:avatar') {
     requireThat(e.kind === 'peer', 'avatar-authorisation');
     validateAvatar(e.body);
   } else requireThat(e.type === 'tc:test', 'type');
-  return { accepted: true, identity: { leaf: e.fromId, person: e.personId, delegated }, signingString: signingString(e), signature: e.signature, digest: hash };
+  return { accepted: true, identity: { leaf: e.fromId, person, delegated, legacyDelegation }, signingString: signingString(e), signature: e.signature, digest: hash };
 }
 
 function actualResult(run) {
@@ -401,16 +429,24 @@ const avatarRef = `${avatarCid}.${avatarKeyText}`;
 
 function envelopeVectors() {
   const context = (channel, overrides = {}) => ({ channel, roomId: 'room-jp', senderPeerId: 'peer-a', selfPeerId: 'peer-b', now,
-    seenNonces: [], seenDigests: [], ...overrides });
+    seenNonces: [], seenDigests: [], verifier: root.did, states: [], ...overrides });
+  const { grant, state } = auth.grants;
+  const life = { nbf: issued, exp: expires };
+  const profileGrant = grant(root, leaf, { ...life, use: 'profile', act: ['publish'] });
+  const testGrant = grant(root, leaf, life);
   const directRecord = (overrides = {}) => signEnvelope({ v: 2, kind: 'record', type: 'tc:profile', collection: 'tc:profile',
     recordId: root.did, fromId: root.did, personId: root.did, rev: 1, op: 'put', ts: now,
     body: { displayName: '例 🌱', bio: 'Hello\n世界', updatedAt: now }, ...overrides }, root);
   const delegatedRecord = (overrides = {}) => signEnvelope({ v: 2, kind: 'record', type: 'tc:profile', collection: 'tc:profile',
     recordId: root.did, fromId: leaf.did, personId: root.did, rev: 2, op: 'put', ts: now,
-    body: { displayName: '委譲先', color: '#00aaff', updatedAt: now }, delegation, ...overrides }, leaf);
+    body: { displayName: '委譲先', color: '#00aaff', updatedAt: now }, grant: profileGrant, ...overrides }, leaf);
+  // The old format, which is only read.
+  const legacy = ({ grant: _grant, signature: _signature, ...e }, d = delegation) => signEnvelope({ ...e, delegation: d }, leaf);
+  const legacyFree = ({ grant: _grant, signature: _signature, ...e }) => signEnvelope(e, leaf);
   const nonce = (n) => Buffer.alloc(16, n).toString('base64url');
   const peer = (overrides = {}) => signEnvelope({ v: 2, kind: 'peer', type: 'tc:avatar', roomId: 'room-jp', peerId: 'peer-a',
-    toPeerId: 'peer-b', fromId: leaf.did, personId: root.did, ts: now, nonce: nonce(3), delegation,
+    toPeerId: 'peer-b', fromId: leaf.did, personId: root.did, ts: now, nonce: nonce(3),
+    grant: overrides.type === 'tc:test' ? testGrant : profileGrant,
     body: { vrmRef: avatarRef, vrmChecksum: sha256(avatarPlain) }, ...overrides }, leaf);
   const direct = directRecord();
   const delegated = delegatedRecord();
@@ -427,13 +463,16 @@ function envelopeVectors() {
   const good = (id, e, ctx, identity, raw = canonical(e)) => ({ id, input: raw, context: ctx,
     byteLength: byteLen(raw), expected: { accepted: true, identity, signingString: signingString(e), signature: e.signature, digest: digest(e) } });
   const bad = (id, e, ctx, reason, raw = canonical(e)) => ({ id, input: raw, context: ctx, byteLength: byteLen(raw), expected: { accepted: false, reason } });
-  const directId = { leaf: root.did, person: root.did, delegated: false };
-  const delegatedId = { leaf: leaf.did, person: root.did, delegated: true };
+  const directId = { leaf: root.did, person: root.did, delegated: false, legacyDelegation: false };
+  const delegatedId = { leaf: leaf.did, person: root.did, delegated: true, legacyDelegation: false };
+  const legacyId = { leaf: leaf.did, person: leaf.did, delegated: false, legacyDelegation: true };
   const recordCtx = context('record', { senderPeerId: 'arbitrary-relay' });
   const peerCtx = context('peer');
   const boundary7800 = boundaryPeer(7800, 5);
   const boundary7801 = boundaryPeer(7801, 6);
   const nested = peer({ type: 'tc:test', nonce: nonce(7), body: { record: direct }, extension: 'signed too' });
+  const testRecord = (overrides = {}) => delegatedRecord({ type: 'tc:test', collection: 'tc:test', recordId: 'item', body: { value: 1 }, grant: testGrant, ...overrides });
+  const legacyRecord = legacy(testRecord());
   const alteredDelegation = { ...delegation, exp: new Date(expires + DAY).toISOString() };
   const atFutureLimit = directRecord({ ts: now + SKEW });
   const tombstone = directRecord({ type: 'tc:test', collection: 'tc:test', recordId: 'item', rev: 3, op: 'delete', body: {} });
@@ -446,10 +485,77 @@ function envelopeVectors() {
   validateProfile(bigProfileBody); // Every body field is legal, but the sum is too large.
   const bigProfile = directRecord({ body: bigProfileBody });
   assert(byteLen(canonical(bigProfile)) > PEER_MAX && byteLen(canonical(bigProfile)) <= RECORD_MAX);
+  const { alice, alicePhone, bob, aliceNext } = auth.grants.people;
+  assert.deepEqual([alice.did, alicePhone.did], [root.did, leaf.did]);
+  const pg = (f, key = root, aud = leaf) => grant(key, aud, { ...life, use: 'profile', act: ['publish'], ...f });
+  const viaGuest = pg({ use: 'ai', act: ['infer'], par: grant(bob, root, { ...life, rel: 'guest', use: 'ai', act: ['infer'] }) });
+  const sized = (size) => {
+    const g = pg({ note: '' });
+    return pg({ note: 'x'.repeat(size - byteLen(canonical(g))) });
+  };
+  const ts0 = { ts: issued };
+  const revoked = canonical(state(root, { ts: now, revoked: { devices: [{ did: leaf.did, at: now }], grants: [] } }));
+  const revokedGrant = canonical(state(root, { ts: now, revoked: { devices: [], grants: [{ id: profileGrant.id, at: now }] } }));
+  const prepared = canonical(state(root, { ...ts0, next: sha256(utf8(aliceNext.did)) }));
+  const successor = canonical(state(aliceNext, { ts: now, pred: { root: root.did, at: now } }));
+  const record = (id, g, want, ctx = recordCtx, fields = {}) => {
+    const e = delegatedRecord({ grant: g, ...fields });
+    return want ? bad(id, e, ctx, want) : good(id, e, ctx, delegatedId);
+  };
+  const avatar = (id, g, want, ctx = peerCtx, fields = {}) => {
+    const e = peer({ grant: g, nonce: nonce(9), ...fields });
+    return want ? bad(id, e, ctx, want) : good(id, e, ctx, delegatedId);
+  };
+  const jp = '部屋/1';
+  const grantCases = [
+    record('grant-for-named-verifier', pg({ to: [root.did] })),
+    record('grant-for-other-verifier', pg({ to: [bob.did] }), 'grant'),
+    record('grant-for-other-device', pg({}, root, bob), 'grant'),
+    record('grant-from-other-person', pg({}, bob), 'grant'),
+    record('grant-without-its-personId', pg({}), 'grant', recordCtx, { personId: leaf.did, recordId: leaf.did }),
+    record('grant-other-purpose', testGrant, 'grant'),
+    record('grant-profile-limited-to-room', pg({ res: 'room-jp' }), 'grant'),
+    avatar('grant-room', pg({ res: 'room-jp' })),
+    avatar('grant-other-room', pg({ res: 'room-us' }), 'grant'),
+    avatar('grant-encoded-room', pg({ res: '%E9%83%A8%E5%B1%8B%2F1' }), null, context('peer', { roomId: jp }), { roomId: jp }),
+    good('grant-chat-record', testRecord(), recordCtx, delegatedId),
+    bad('grant-chat-record-other-collection', testRecord({ grant: grant(root, leaf, { ...life, res: 'tc:other' }) }), recordCtx, 'grant'),
+    record('grant-start-skew-limit', pg({}), null, recordCtx, { ts: issued - 120_000 }),
+    record('grant-before-start', pg({}), 'grant', recordCtx, { ts: issued - 120_001 }),
+    record('grant-expired-at-ts', pg({}), 'grant', context('record', { now: expires }), { ts: expires }),
+    record('grant-valid-at-ts-expired-now', pg({}), null, context('record', { now: expires + DAY }), { ts: expires - 1 }),
+    avatar('grant-peer-expired-now', pg({}), 'grant', context('peer', { now: expires }), { ts: expires - 1 }),
+    record('grant-revoked-device', pg({}), 'grant', context('record', { states: [revoked] })),
+    record('grant-revoked-device-with-earlier-ts', pg({}), 'grant', context('record', { states: [revoked] }), ts0),
+    record('grant-revoked-by-id', pg({}), 'grant', context('record', { states: [revokedGrant] }), ts0),
+    record('grant-revokes-only-that-id', pg({ id: '20'.repeat(16) }), null, context('record', { states: [revokedGrant] })),
+    record('grant-of-replaced-root', pg({}), 'grant', context('record', { states: [prepared, successor] }), ts0),
+    avatar('grant-peer-revoked-device', pg({}), 'grant', context('peer', { states: [revoked] })),
+    record('grant-guest', pg({ rel: 'guest', use: 'ai', act: ['infer'] }), 'grant'),
+    record('grant-with-parent', viaGuest, 'grant'),
+    record('grant-with-limit', pg({ lim: { period: 'day', max_requests: 5 } }), 'grant'),
+    record('grant-over-14-days', pg({ exp: issued + 14 * DAY + 1 }), 'grant'),
+    record('grant-bad-signature', { ...pg({}), exp: expires - 1 }, 'grant'),
+    bad('grant-modified-after-signing', { ...delegated, grant: pg({ id: '20'.repeat(16) }) }, recordCtx, 'signature'),
+    record('grant-unknown-field-2048-bytes', sized(2048), 'grant'),
+    record('grant-2049-bytes', sized(2049), 'schema'),
+    record('grant-as-text', canonical(pg({})), 'schema'),
+    record('grant-null', null, 'schema'),
+    record('grant-and-delegation', pg({}), 'schema', recordCtx, { delegation }),
+    record('delegation-v1-as-grant', delegation, 'grant'),
+    bad('personId-of-other-without-grant', legacyFree(delegated), recordCtx, 'person'),
+  ];
   const cases = [
     good('direct-record', direct, recordCtx, directId),
     good('delegated-record', delegated, recordCtx, delegatedId),
     good('delegated-record-after-expiry', delegated, context('record', { now: expires + DAY, senderPeerId: 'relay-after-exp' }), delegatedId),
+    // DelegationV1: readable, but the device speaks for itself and never for the root.
+    good('legacy-delegation-record', legacyRecord, recordCtx, legacyId),
+    good('legacy-delegation-record-after-expiry', legacyRecord, context('record', { now: expires + DAY }), legacyId),
+    good('legacy-delegation-peer', legacy(message), peerCtx, legacyId),
+    bad('legacy-delegation-profile-of-root', legacy(delegated), recordCtx, 'profile-authorisation'),
+    good('legacy-delegation-profile-of-device', legacy(delegatedRecord({ recordId: leaf.did })), recordCtx, legacyId),
+    ...grantCases,
     good('valid-peer', message, peerCtx, delegatedId),
     good('broadcast-peer', broadcast, peerCtx, delegatedId),
     good('legacy-bare-cid-peer', peer({ nonce: nonce(8), body: { vrmRef: avatarCid } }), peerCtx, delegatedId),
@@ -469,13 +575,13 @@ function envelopeVectors() {
       peerId: message.peerId, fromId: message.fromId, nonce: message.nonce, ts: message.ts, acceptedAt: now }] }), delegatedId),
     bad('modified-body', { ...direct, body: { ...direct.body, displayName: '改変' } }, recordCtx, 'signature'),
     bad('wrong-signing-domain', { ...direct, signature: signText(root, signingString(direct).slice(DOMAIN.length)) }, recordCtx, 'signature'),
-    bad('modified-delegation', { ...delegated, delegation: alteredDelegation }, recordCtx, 'signature'),
-    bad('invalid-root-signature-with-valid-leaf-signature', delegatedRecord({ delegation: alteredDelegation }), recordCtx, 'delegation'),
+    bad('modified-delegation', { ...legacyRecord, delegation: alteredDelegation }, recordCtx, 'signature'),
+    bad('invalid-root-signature-with-valid-leaf-signature', legacy(testRecord(), alteredDelegation), recordCtx, 'delegation'),
     bad('personId-mismatch', directRecord({ personId: leaf.did }), recordCtx, 'person'),
-    bad('delegated-personId-mismatch', delegatedRecord({ personId: leaf.did }), recordCtx, 'delegation'),
-    bad('delegated-record-outside-issuance-window', delegatedRecord({ ts: issued - SKEW - 1 }), recordCtx, 'delegation'),
+    bad('delegated-personId-mismatch', legacy(testRecord({ personId: leaf.did })), recordCtx, 'delegation'),
+    bad('delegated-record-outside-issuance-window', legacy(testRecord({ ts: issued - SKEW - 1 })), recordCtx, 'delegation'),
     // ts itself is within the delegation's allowance; now is not.
-    bad('delegated-peer-expired-now', peer({ ts: expires + SKEW }), context('peer', { now: expires + SKEW + 1 }), 'delegation'),
+    bad('delegated-peer-expired-now', legacy(peer({ ts: expires + SKEW })), context('peer', { now: expires + SKEW + 1 }), 'delegation'),
     good('record-future-limit', atFutureLimit, recordCtx, directId),
     bad('record-future-limit-plus-one', directRecord({ ts: now + SKEW + 1 }), recordCtx, 'future-ts'),
     bad('profile-foreign-record-id', directRecord({ recordId: leaf.did }), recordCtx, 'profile-authorisation'),
@@ -531,7 +637,7 @@ function envelopeVectors() {
       assert.equal(order.reduce((winner, item) => compare(item, winner) > 0 ? item : winner).id, merge.expectedWinner, merge.id);
     }
   }
-  return { spec: 'TC Signed Envelope v2', keys: { root: publicFixture(root), leaf: publicFixture(leaf) },
+  return { spec: 'TC Signed Envelope v2', keys: { root: publicFixture(root), leaf: publicFixture(leaf), other: publicFixture(bob), nextRoot: publicFixture(aliceNext) },
     delegationV1: { input: delegation, signingString: delegationPayload(delegation), signature: delegation.sig }, cases, mergeCases };
 }
 
@@ -689,13 +795,7 @@ const outputs = {
   'tc-profile.json': profileVectors(),
   'tcav-v1.json': tcavVectors(),
   'vrm-ref.json': refVectors(),
-  // Drafts (docs/plans/auth/): proposals, not contracts.
-  ...authVectors({ canonical, strictParse, fixtureKey, publicFixture, keyFromDid, fromBase58, decodeB64url, signText,
-    checkSignature, requireThat, reject, actualResult, object, own, uint, utf8, sha256, base58,
-    signBytes: (key, bytes) => sign(null, bytes, key.privateKey),
-    verifyBytes: (did, bytes, signature) => {
-      try { return verify(null, bytes, keyFromDid(did), decodeB64url(signature, 64)); } catch { return false; }
-    } }),
+  ...auth.files,
 };
 if (!checkOnly) mkdirSync(OUT, { recursive: true });
 let stale = false;

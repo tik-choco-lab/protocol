@@ -49,10 +49,11 @@ type SignedEnvelopeV2 = {
   kind: 'record' | 'peer'
   type: string          // 名前空間付き(例: 'tc:profile')
   fromId: string        // 署名鍵の Ed25519 did:key (leaf)
-  personId: string      // 本人の Ed25519 did:key (root、委譲なしなら fromId)
+  personId: string      // 本人の Ed25519 did:key (root、Grant なしなら fromId)
   ts: number            // Unix epoch milliseconds (非負の安全な整数)
   body: Record<string, unknown>
-  delegation?: DelegationV1
+  grant?: GrantV1       // 本人が署名鍵の端末に出した device の Grant
+  delegation?: DelegationV1 // 旧形式。読み取りだけ
   signature: string     // 64バイトの Ed25519 署名、base64url (padding なし)
 } & (RecordFields | PeerFields)
 
@@ -92,8 +93,11 @@ tc-signed-envelope/v2\n<正規 JSON (トップレベルの signature だけを�
 86文字、復号して64バイト、再符号化して同じ文字列)。DID は [did-identity.md](did-identity.md)
 の Ed25519 `did:key` (56文字、`did:key:z` + base58btc の `ed 01` + 32バイト公開鍵)。
 
-- `delegation` がない: `personId === fromId` が必須。
-- `delegation` がある: [did-delegation.md](did-delegation.md) の `DelegationV1` のまま
+- `grant` も `delegation` もない: `personId === fromId` が必須(理由 `person`)。
+- `grant` がある: 下の「[Grant](#grant)」に従う。
+- 両方がある: 拒否する(理由 `schema`)。
+- `delegation` がある: **旧形式**。新しく発行しない。検証に通っても本人を示さず、`person` は `fromId`(端末)になる。
+  形式は [did-delegation.md](did-delegation.md) の `DelegationV1` のまま
   (深さ1、scope なし)。`delegation.leaf === fromId` かつ `delegation.root === personId`
   であり、root の委譲署名と時刻・最大400日の有効期間等の v1 検証規則を満たすこと。
   委譲自体の署名は従来どおり `sig` を除いた `{"exp":...,"iat":...,"leaf":...,"root":...,"v":1}`
@@ -101,18 +105,51 @@ tc-signed-envelope/v2\n<正規 JSON (トップレベルの signature だけを�
   v1 の読み取り時刻形式に対する寛容さは変更しない。発行側は v1 定義のフィールドだけを使い、
   その他のフィールドを scope 等の認可の根拠にしない。外側の v2 署名は `delegation` 全体
   (`sig` を含む)を保護する。
-- 不一致、無効な委譲、署名失敗は**エンベロープ全体を無効**とする。v1 のように leaf 名義へ
+- 不一致、無効な Grant・委譲、署名失敗は**エンベロープ全体を無効**とする。v1 のように leaf 名義へ
   縮退させない。
 
-検証成功時の本人解決結果は `{ leaf: fromId, person: personId, delegated: boolean }`。
-`delegated` は有効な委譲が添付されていた場合のみ `true`。本人性は用途上の認可と別である。
+検証成功時の本人解決結果は `{ leaf, person, delegated, legacyDelegation }`。`leaf` は常に `fromId`。
+
+| 付いているもの | `person` | `delegated` | `legacyDelegation` |
+|---|---|---|---|
+| なし | `fromId` | `false` | `false` |
+| 有効な `grant` | `personId` | `true` | `false` |
+| 有効な `delegation` | `fromId` | `false` | `true` |
+
+`legacyDelegation` が真のものは、端末の名義で表示し、「旧形式」と分かるようにする。`personId` は表示にも認可にも使わない。
+そのため、`recordId` が本人(root)を指す `tc:profile` などは、認可で拒否される。本人性は用途上の認可と別である。
+
+### Grant
+
+`grant` は、本人が署名鍵の端末に出した [Grant](../../plans/auth/grant.md) を 1 つ、JSON オブジェクトのまま入れる。
+外側の署名が `grant` 全体(`sig` を含む)を保護する。`grant` を知らない実装は、`personId` が `fromId` と違うので
+`person` で拒否する。端末の名義に落ちることはない。
+
+先に、オブジェクトであることと、正規 JSON で 2,048 バイト以下であることを調べる(理由 `schema`)。次をすべて満たさなければ
+理由 `grant` で拒否する。どの検査で落ちたかは区別しない。
+
+1. Grant の形が正しい(grant.md の「検証」の 1)。
+2. `rel` が `device`、`par` が `null`、`iss === personId`、`aud === fromId`。
+3. `lim` が無い。中継や再配布で何人もが検証する署名では使用量を数えられず、無視すると発行者の意図より広く認めてしまうため。
+4. `type` の仕様が用途・操作・資源を定めていて、Grant がそれを認める(grant.md の「検証」の 2)。`holder` は `fromId`、
+   `verifier` は検証者の DID、`timeProven` は偽。時刻 `at` は、record では署名された `ts`、peer では受信時刻。
+5. 失効と root の引き継ぎは、`ts` に関係なく適用する。`ts` は署名者の申告で、失効の前に偽れるため。
+
+| `type` | 用途 | 操作 | 資源 |
+|---|---|---|---|
+| `tc:profile`、`mistseed:achievements` | `profile` | `publish` | `*`(部屋に属さない record なので、部屋を限った Grant では足りない) |
+| `tc:avatar`、`mistseed:lobby-*` | `profile` | `publish` | 部屋(`roomId`) |
+| ほか | その型の仕様が定める。定めていない型は拒否する | | |
+
+部屋は、grant.md の「資源」の書き方で 1 つの区切りにする。期限を過ぎた record も、`ts` の時点で有効なら受け取る。後から失効が
+分かったら、保存済みのものも本人の名義で扱わない。消さずに、端末の名義と失効済みであることを示す。
 
 ## 永続レコード (`kind: "record"`)
 
 - `collection` / `type` / `recordId` の組でレコードを識別する。書き手の署名を検証すれば
   どのピアを経由してもよく、transport 送信者は作者である必要がない。
-- `ts > now + 300_000` は不正。過去のレコードに鮮度期限はない。委譲の有効性は受信時刻では
-  なく**署名された `ts`** で評価する。v1 のクロックスキュー(両端含む)
+- `ts > now + 300_000` は不正。過去のレコードに鮮度期限はない。Grant と委譲の期限は受信時刻では
+  なく**署名された `ts`** で評価する。旧形式の委譲には v1 のクロックスキュー(両端含む)
   `iat - 300_000 <= ts <= exp + 300_000` を適用する。そのため `exp` を過ぎて同期しても、
   レコードの `ts` で有効だった委譲は有効。委譲は時刻証明サービスではなく、`ts` は署名者の申告。
 - **record digest** = `hexLower(SHA-256(UTF-8(正規 JSON(署名を含む全エンベロープ))))`。
@@ -131,8 +168,8 @@ tc-signed-envelope/v2\n<正規 JSON (トップレベルの signature だけを�
 
 - `roomId` は実際の受信ルーム、`peerId` は transport が検証した送信元 ID、`toPeerId` は
   自分の transport ID または `null`。自己申告の値から受信コンテキストを作ってはならない。
-- `|now - ts| <= 120_000` (2分、両端含む)。委譲を使う場合は record と異なり **now** で
-  `DelegationV1` を検証する(v1 の5分スキューは維持)。
+- `|now - ts| <= 120_000` (2分、両端含む)。record と異なり、Grant と旧形式の委譲は **now** で
+  検証する(委譲には v1 の5分スキューを維持)。
 - 送信ごとに CSPRNG で生成した16バイトの `nonce` を padding なしの正規 base64url
   (22文字、復号・再符号化一致)で送る。`(roomId, peerId, fromId)` ごとの nonce を保持し、
   既出なら拒否する。キャッシュは件数を制限し、期限切れを除去する。未来方向の鮮度許容でも
@@ -149,6 +186,7 @@ record を peer で運ぶときは `body` 内に**元の署名付き record エ�
 | peer エンベロープ全体 | 7,800 UTF-8 バイト |
 | record エンベロープ全体 | 56 KiB (57,344バイト) |
 | `roomId` / `peerId` / `toPeerId` (文字列の場合) / `recordId` / `collection` / `type` (各) | 128 UTF-8 バイト |
+| `grant` 内包オブジェクト(正規 JSON) | 2 KiB (2,048バイト) |
 | `delegation` 内包オブジェクト(正規 JSON) | 1 KiB (1,024バイト) |
 
 署名を含む受信 JSON の実バイト数(空白等も含む)で全体上限を検査する。送信側は正規 JSON を
@@ -163,7 +201,7 @@ peer に内包する場合は外側を含めてこの上限内であること。
 3. スキーマ・バージョン・種類別サイズ/フィールド上限の検査。
 4. peer のルーム/送信元/宛先/鮮度、または record の未来時刻制限。
 5. `fromId` の署名検証。
-6. 委譲・`personId` の検証(成功時のみ `{ leaf, person, delegated }` を得る)。
+6. Grant・旧形式の委譲・`personId` の検証(成功時のみ `{ leaf, person, delegated, legacyDelegation }` を得る)。
 7. peer の nonce 再送拒否、または record の digest による重複排除。
 8. アプリケーション認可(所有権、用途別 `body` 制約、ルーム参加権限等)。
 9. マージ/メッセージ適用。認可成功時に重複排除状態を更新し、同じ入力が並行して受理されないよう

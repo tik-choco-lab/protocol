@@ -1,6 +1,6 @@
 # Grant v1(草案)
 
-Status: **草案**([README](README.md#承認済みの方針) の D2・D6・D7 と Q2〜Q6・Q11 は承認済み。運び方が未定)
+Status: **草案**([README](README.md#承認済みの方針) の D2・D6・D7 と Q2〜Q6・Q11 は承認済み)
 
 権限の委譲を 1 つの形式にまとめる。`DelegationV1`(本人の端末)、`mistl-cap-v1`(ほかの人への許可)、MCP ticket を
 これに置き換える。土台は `mistl-cap-v1` の「子は親より広くできない」という規則。
@@ -208,6 +208,23 @@ Grant を使わず、`holder` 自身が allow 規則に載っている場合は�
 番号の衝突があれば重い用途(`tunnel`、`file-sign`、`agreement`)を、引き継ぎがあればすべての用途を止める。
 `person` として allow 規則に当てる root も同じ。
 
+## 運び方
+
+| 場面 | 方法 |
+|---|---|
+| root から本人の端末へ、最初に渡す | [ペアリング v2](../../data-contracts/docs/did-delegation.md#メッセージv2)、または手動の転送 |
+| 発行者から受け手へ、出し直しやほかの人への許可を渡す | `capability` のセッションの `grant` メッセージ |
+| 受け手から検証者へ、要求の前に提示する | 同上 |
+| 署名した record やルームメッセージに添える | Envelope v2 の [`grant` フィールド](../../data-contracts/docs/signed-envelope-v2.md#grant)。親の無い `device` だけ |
+
+`grant` メッセージの形式は [state.md の「`capability` のメッセージ」](state.md#capability-のメッセージ)。受け取った側は、セッションの
+DID と比べて扱いを決める。どちらでもないものと、署名の合わないものは捨てる。
+
+- `aud` がセッションの DID: 相手の**提示**。相手がほかの用途のセッションで送る要求の判断に使う。相手ごとに 16 個まで持つ。
+  発行者を一時的に[知っている root](state.md#取り込み) とし、置けなければその Grant を断る。検証の結果は覚えておかず、
+  要求のたびに検証し直す。
+- `iss` がセッションの DID で、`aud` が自分: 相手からの**交付**。自分の Grant として保存する。発行者ごとに 16 個まで。
+
 ## DelegationV1 との関係
 
 旧形式の仕様は [did-delegation.md](../../data-contracts/docs/did-delegation.md)。v1 には用途も ID も無く、深さは 1、
@@ -229,8 +246,7 @@ P2P では失効を見ない。
 - 委譲済みの端末は、root が Grant を出し直すまで本人として扱われず、端末の DID のままになる。画面とリリースノートで案内する。
 - **保存済みのデータは消さない。** v1 の委譲が付いた過去の投稿などは、書き手の署名だけを検証し、本人ではなく端末の鍵の名義で
   表示して、「旧形式」と分かるようにする。`person` と許可の判断には使わない。
-- 保存する record で Grant を運ぶ方法は T15 で決める。Envelope v2 の `delegation` には DelegationV1 しか入らないので、
-  Grant を入れない。
+- 委譲済みの端末は、[ペアリング v2](../../data-contracts/docs/did-delegation.md#メッセージv2) で Grant を受け取り直す。
 
 **ファイル署名と合意書**(mistsign。実装は T20):
 

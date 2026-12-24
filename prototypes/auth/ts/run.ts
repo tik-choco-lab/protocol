@@ -5,7 +5,10 @@ import {
   canonical, didFromKey, dummyKey, fromHex, parseStrict, Rejection, signingString, signText,
   utf8, type JsonObject,
 } from './common.ts';
+import { compareRecords, delegationSigningString, verifyEnvelope, type EnvelopeContext } from './envelope.ts';
 import { grantDomain, verifyGrant, type GrantContext } from './grant.ts';
+import { exchange, parseMessage, type ExchangeInput } from './message.ts';
+import { derive, readRequest, readResponse, type PairingInput } from './pairing.ts';
 import { runSessionCase, type SessionCase } from './session.ts';
 import { mergeStates, mistsignRevocation, stateDigest, stateDomain, StateStore, type MergeInput } from './state.ts';
 
@@ -25,6 +28,17 @@ type GrantVector = Vector & {
 type StateVector = Vector & (
   | { kind: 'merge'; input: MergeInput; anyOrder?: boolean }
   | { kind: 'mistsign-revocation'; input: { record: string; dummySeedByte: number } }
+);
+type EnvelopeVector = Vector & { input: string; byteLength: number; context: EnvelopeContext };
+type EnvelopeSuite = Suite<EnvelopeVector> & {
+  keys: Record<string, KeyFixture>;
+  delegationV1: Signing;
+  mergeCases: { id: string; inputCaseIds: [string, string]; expectedWinner: string }[];
+};
+type PairingVector = Vector & { [K in keyof PairingInput]: { kind: K; input: PairingInput[K] } }[keyof PairingInput];
+type MessageVector = Vector & (
+  | { kind: 'parse'; input: { message: string; padTo?: number } }
+  | { kind: 'exchange'; input: ExchangeInput }
 );
 type CanonicalVector = Vector & { kind?: never; input: string } | Vector & { kind?: never; inputHex: string };
 
@@ -159,6 +173,46 @@ runSuite(stateFile, states, test => {
     checkSigning(states.signing, stateDomain, states.signing.input.root, states.keys);
     assert.equal(stateDigest(states.signing.input), states.signing.digest);
   },
+});
+
+const envelopeFile = 'signed-envelope-v2.json';
+const envelopes = readSuite<EnvelopeSuite>(envelopeFile);
+const envelopeRoots = Object.values(envelopes.keys).map(key => key.did);
+runSuite(envelopeFile, envelopes, test => {
+  assert.equal(utf8(test.input).length, test.byteLength);
+  return verifyEnvelope(test.input, test.context, envelopeRoots);
+}, {
+  name: 'signing',
+  check: () => {
+    const { input, ...expected } = envelopes.delegationV1;
+    const message = delegationSigningString(input);
+    assert.deepStrictEqual({ signingString: message, signature: signText(dummyKey(envelopes.keys.root.dummySeedByte), message) }, expected);
+  },
+});
+runSuite(envelopeFile + ' merge', { cases: envelopes.mergeCases.map(({ expectedWinner, ...test }) =>
+  ({ ...test, expected: { accepted: true, winners: [expectedWinner, expectedWinner] } })) }, ({ inputCaseIds: [a, b] }) => {
+  const input = (id: string) => envelopes.cases.find(test => test.id === id)!.input;
+  const winner = (x: string, y: string) => compareRecords(input(x), input(y)) > 0 ? x : y;
+  return { winners: [winner(a, b), winner(b, a)] };
+});
+
+const pairingFile = 'auth-pairing-v2.json';
+runSuite(pairingFile, readSuite<Suite<PairingVector>>(pairingFile), test => {
+  switch (test.kind) {
+    case 'derive': return derive(test.input);
+    case 'request': return readRequest(test.input);
+    case 'response': return readResponse(test.input);
+    default: throw new Error('Unknown pairing case kind');
+  }
+});
+
+const messageFile = 'auth-message-v1.json';
+runSuite(messageFile, readSuite<Suite<MessageVector>>(messageFile), test => {
+  switch (test.kind) {
+    case 'parse': return parseMessage(test.input);
+    case 'exchange': return exchange(test.input);
+    default: throw new Error('Unknown message case kind');
+  }
 });
 
 const jsonFile = 'canonical-json.json';

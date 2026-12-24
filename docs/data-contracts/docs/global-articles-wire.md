@@ -59,7 +59,8 @@ mistlib の `sendMessage` でルームへブロードキャストされる JSON 
 フィールドホワイトリストが無いため、`delegation` を知らない旧検証実装でもそのまま
 `verifyWire` が通る(署名対象の文字列に含まれるだけで、検証ロジック自体の変更は不要)。
 `delegation` が付いていて `verifyDelegation` に通れば、送信者の帰属は
-did-delegation.md の解決規則に従って `fromId`(leaf)ではなく `root` になりうる。
+did-delegation.md の解決規則に従って `fromId`(leaf)ではなく `root` になりうる。これは旧形式の規則で、
+[Grant](../../plans/auth/grant.md) を実装した版では送信者を `fromId` とし、「旧形式」と示す。
 
 ## 本文
 

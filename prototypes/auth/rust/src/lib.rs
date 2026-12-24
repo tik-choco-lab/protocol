@@ -2,7 +2,10 @@
 
 pub mod canonical;
 pub mod crypto;
+pub mod envelope;
 pub mod grant;
+pub mod message;
+pub mod pairing;
 pub mod session;
 pub mod state;
 

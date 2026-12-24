@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use auth_draft::{canonical, crypto, grant, session, state, Result};
+use auth_draft::{canonical, crypto, envelope, grant, message, pairing, session, state, Result};
 use serde_json::{json, Value};
 
 fn load(name: &str) -> Value {
@@ -344,4 +344,112 @@ fn auth_states() {
         }
     });
     assert!(permutation_count > 0);
+}
+
+fn ingest(records: &[&str], roots: &[&str], now: i64) -> state::Store {
+    let mut store = state::Store::default();
+    for record in records {
+        store.ingest(record.as_bytes(), roots, now).unwrap();
+    }
+    store
+}
+
+#[test]
+fn signed_envelopes() {
+    let file = load("signed-envelope-v2.json");
+    let known_roots = keys(&file);
+    check(&file, |case| {
+        let input = string(case, "input").as_bytes();
+        assert_eq!(case["byteLength"], input.len());
+        let context = &case["context"];
+        let now = context["now"].as_i64().unwrap();
+        let store = ingest(&strings(context, "states"), &known_roots, now);
+        let context = envelope::Context {
+            peer: string(context, "channel") == "peer",
+            room: string(context, "roomId"),
+            sender: string(context, "senderPeerId"),
+            own_node: string(context, "selfPeerId"),
+            now,
+            verifier: string(context, "verifier"),
+            seen_nonces: array(context, "seenNonces"),
+            seen_digests: &strings(context, "seenDigests"),
+        };
+        verdict(envelope::verify(input, &context, &store))
+    });
+
+    let delegation = &file["delegationV1"];
+    let message = envelope::delegation_signing_string(&delegation["input"]);
+    assert_eq!(delegation["signingString"], message);
+    let root = crypto::dummy_key(seed(&file["keys"]["root"]));
+    assert_eq!(
+        delegation["signature"],
+        crypto::sign(&root, message.as_bytes())
+    );
+
+    let merges = array(&file, "mergeCases");
+    assert!(!merges.is_empty());
+    for merge in merges {
+        let ids = strings(merge, "inputCaseIds");
+        let input = |id: &str| {
+            let case = array(&file, "cases").iter().find(|case| case["id"] == id);
+            string(case.unwrap(), "input").as_bytes()
+        };
+        let order = envelope::compare_records(input(ids[0]), input(ids[1])).unwrap();
+        assert!(order.is_ne());
+        let winner = if order.is_gt() { ids[0] } else { ids[1] };
+        assert_eq!(merge["expectedWinner"], winner, "{}", merge["id"]);
+    }
+}
+
+#[test]
+fn auth_pairing() {
+    let file = load("auth-pairing-v2.json");
+    keys(&file);
+    check(&file, |case| {
+        let input = &case["input"];
+        let code = string(input, "code");
+        verdict(match string(case, "kind") {
+            "derive" => pairing::derive(code),
+            "request" => pairing::read_request(code, string(input, "message")),
+            "response" => {
+                let pending = pairing::Pending {
+                    code,
+                    leaf: string(input, "leaf"),
+                    nonce: string(input, "nonce"),
+                    purposes: &strings(input, "use"),
+                };
+                let now = input["now"].as_i64().unwrap();
+                pairing::read_response(&pending, string(input, "message"), now)
+            }
+            kind => panic!("unknown pairing case kind {kind}"),
+        })
+    });
+}
+
+#[test]
+fn auth_messages() {
+    let file = load("auth-message-v1.json");
+    keys(&file);
+    check(&file, |case| {
+        let input = &case["input"];
+        match string(case, "kind") {
+            "parse" => {
+                let width = input.get("padTo").map_or(0, |n| n.as_u64().unwrap());
+                let mut raw = string(input, "message").as_bytes().to_vec();
+                raw.resize(raw.len().max(width.try_into().unwrap()), b' ');
+                verdict(message::parse(&raw))
+            }
+            "exchange" => {
+                let roots = strings(input, "knownRoots");
+                let now = input["now"].as_i64().unwrap();
+                let store = ingest(&strings(input, "records"), &roots, now);
+                let shared = strings(input, "sharedRoots");
+                verdict(match input["message"].as_str() {
+                    Some(raw) => message::answer(&store, &shared, raw.as_bytes()),
+                    None => Ok(message::open(&store, &shared)),
+                })
+            }
+            kind => panic!("unknown message case kind {kind}"),
+        }
+    });
 }

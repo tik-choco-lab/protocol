@@ -125,8 +125,21 @@ fn valid_resource(resource: &str) -> bool {
     prefix.iter().all(|s| segment(s)) && (*last == "*" || segment(last))
 }
 
+fn plain(byte: u8) -> bool {
+    matches!(byte, b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'.' | b'_' | b'~' | b':' | b'-')
+}
+
+/// Writes any text, such as a room name, as one resource segment.
+pub fn encode_segment(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            byte if plain(byte) => char::from(byte).to_string(),
+            byte => format!("%{byte:02X}"),
+        })
+        .collect()
+}
+
 fn segment(segment: &str) -> bool {
-    let plain = |byte| matches!(byte, b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'.' | b'_' | b'~' | b':' | b'-');
     let upper_hex = |byte| matches!(byte, b'0'..=b'9' | b'A'..=b'F');
     let mut bytes = segment.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
@@ -201,6 +214,36 @@ fn revoked(chain: &[Grant<'_>], store: &Store, ctx: &Context<'_>) -> bool {
                 .any(|at| !historical || ctx.at >= at)
         })
     })
+}
+
+/// Checks a `device` grant without parent for its own operation: form, receiver, time and signature.
+pub fn verify_direct(value: &Value, holder: &str, at: i64) -> Result<()> {
+    let raw = canonical::serialize(value);
+    if raw.len() > 8192 {
+        return Err("size");
+    }
+    let grant = shape(value).ok_or("schema")?;
+    let (actions, _, lifetime) = policy(grant.purpose)?;
+    if !grant.actions.iter().all(|action| actions.contains(action)) {
+        return Err("unknown-action");
+    }
+    if !grant.device || !value["par"].is_null() {
+        return Err("rel");
+    }
+    if grant.exp - grant.nbf > lifetime {
+        return Err("lifetime");
+    }
+    if at < grant.nbf - 120_000 || at >= grant.exp {
+        return Err("time");
+    }
+    if grant.audience != holder {
+        return Err("audience");
+    }
+    let message = crypto::signing_string(DOMAIN, value, "sig");
+    grant
+        .key
+        .verify_strict(message.as_bytes(), &grant.signature)
+        .map_err(|_| "signature")
 }
 
 pub fn verify(raw: &[u8], context: &Context<'_>, store: &Store) -> Result<Value> {
