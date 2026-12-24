@@ -9,6 +9,7 @@ wire は mistl の develop(2026-12-24、`b64d1e3`)にある暫定の実装に合
 `docs/peer-session.md` と `src/net/session/`、`src/net/noise.rs`。この文書は、ブラウザ側などの別の実装が同じ byte 列を
 作れるように、規則とベクタを独立に書いたもの。mistl のこの版のコードに `session` と `prologue` のベクタを流し、
 結果が一致することを確かめた(同じノード ID と、mistl の用途に無い値の 2 件は対象外)。`preferred` は流していない。
+`k1` の[ノード ID](#ノード-id) は後から足した規則で、mistl のこの版には無い(`bound-node-` のベクタも流していない)。
 
 新しい暗号は使わない。[Noise Protocol Framework](https://noiseprotocol.org/noise.html)(revision 34)の
 `Noise_XX_25519_ChaChaPoly_SHA256`(事前共有鍵なし)の後に、DID の署名を交換する。MCP secure channel とは部品だけを共有し、
@@ -97,11 +98,38 @@ binding_message(role) = UTF8("mistl/peer-session/v1/binding|" || role) || 0x00 |
 | 3 | 重複の無い JSON で、フィールドの集合、型、`v`、署名の長さが正しい | `binding-shape` |
 | 4 | DID が正しい | `did` |
 | 5 | 相手の役割で署名を検証できる | `binding-signature` |
-| 6 | DID から求めたノード ID が、フレームの送り手のノード ID と一致する | `node-id` |
-
-ノード ID は `hexLower(SHA-256(UTF-8(did)))` の先頭 16 桁。T11 で長くするときは、この検査も同じ版で変える。
+| 6 | DID がフレームの送り手の[ノード ID](#ノード-id) に対応する | `node-id` |
 
 相手の束縛を検証するまで、アプリのデータを送らず、受け取っても渡さない。検証した DID が、このセッションの `holder` になる。
+
+### ノード ID
+
+送り手のノード ID の形だけで、比べる値を選ぶ。
+
+| 送り手のノード ID | 一致すべき値 |
+|---|---|
+| `k1` + 小文字の hex 32 桁(鍵に束縛した ID、128 bit) | `"k1" \|\| hexLower(SHA-256(UTF8("mistlib/node-id/v1") \|\| 0x00 \|\| pub) の先頭 16 byte)` |
+| それ以外(従来の ID、64 bit) | `hexLower(SHA-256(UTF-8(did)))` の先頭 16 桁 |
+
+- `pub` は、束縛の `did` から取り出した Ed25519 の生の公開鍵 32 byte。DID の文字列ではない。
+- `k1` の形で一致しなければ `node-id` で拒否し、従来の値とは比べない。大文字を含むものや桁数の違うものは
+  `k1` の形ではないので、従来の値と比べて拒否になる。
+- `k1` の形は mistlib が決めたもの。その ID を名乗る相手に、mistlib は同じ鍵の署名を求める。それでも `from` は許可の
+  根拠にせず、この検査を省かない。
+- プロローグには、どちらの形でも届いた文字列をそのまま入れる。
+- 確認用の値: `pub` が `00 01 … 1f`(ダミー)なら `k190341b12c3cd96df257152606395ce69`。
+
+**切り替えの順番**: `k1` を知らない実装は、`k1` の相手を必ず `node-id` で拒否する。先に受け入れ、後で名乗る。
+
+1. mistl と mistai の、DID とノード ID を照合する箇所をすべて、両方の形を受け入れるように直して公開する。
+   セッションのほか、DID hello や署名付きメッセージの照合も含む。自分の ID はまだ変えない。
+2. 鍵の束縛に対応した mistlib を公開し、mistl と mistai の固定版を上げる。
+3. 1 の版が行き渡ってから、自分の ID の導出(mistl の `node_id_for_did`、mistai の `nodeIdForDid`)を `k1` に変え、
+   mistlib に公開鍵と署名関数を渡す。ID と鍵が合わなければ、mistlib は参加を断る。
+
+3 で ID が変わると、ノード ID で書いた allow・deny 規則や保存済みの宛先は、そのままでは一致しなくなる。セッションの
+DID から両方の ID を求めて照合するか、先に DID の規則へ書き直す。特に deny が外れないようにする。
+従来の ID の受け入れをいつ終えるかは決めていない。
 
 ## フレームごとの処理
 

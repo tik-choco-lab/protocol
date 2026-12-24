@@ -542,6 +542,11 @@ export function authVectors(h) {
   const CHUNK = 32 * 1024, WINDOW = 2048;
   const frame = (kind, sid, ...body) => Buffer.concat([MAGIC, Buffer.from([kind]), sid, ...body]);
   const nodeId = (did) => sha256(utf8(did)).slice(0, 16);
+  // mistlib's key-bound node ID (mistlib-core/src/node_identity.rs): hashes the raw key, not the DID.
+  const boundNodeId = (rawKey) => 'k1' + hash(utf8('mistlib/node-id/v1\0'), rawKey).toString('hex').slice(0, 32);
+  const boundNodeIdOf = (did) => boundNodeId(Buffer.from(fromBase58(did.slice(9)).subarray(2)));
+  assert.equal(boundNodeId(Buffer.from([...Array(32).keys()])), 'k190341b12c3cd96df257152606395ce69'); // mistlib's own vector
+  const ownsNodeId = (did, id) => id === (/^k1[0-9a-f]{32}$/.test(id) ? boundNodeIdOf(did) : nodeId(did));
 
   function prologue({ room, initiator, responder, purpose, sidHex }) {
     requireThat(SESSION_PURPOSES.includes(purpose), 'purpose');
@@ -565,7 +570,7 @@ export function authVectors(h) {
     requireThat(exactKeys(b, ['v', 'did', 'sig']) && b.v === 1 && typeof b.did === 'string' && canonicalB64(b.sig, 64), 'binding-shape');
     requireThat(validDid(b.did), 'did');
     requireThat(h.verifyBytes(b.did, bindingMessage(role, transport.h), b.sig), 'binding-signature');
-    requireThat(nodeId(b.did) === peer, 'node-id');
+    requireThat(ownsNodeId(b.did, peer), 'node-id');
     return b.did;
   }
 
@@ -762,6 +767,26 @@ export function authVectors(h) {
     badBinding('binding-unknown-version', utf8(JSON.stringify({ ...JSON.parse(proof(alice, bindingMessage('initiator', p.h))), v: 2 })), 'binding-shape');
     badBinding('binding-short-signature', utf8(JSON.stringify({ v: 1, did: alice.did, sig: b64(Buffer.alloc(63)) })), 'binding-shape');
     badBinding('oversize-binding', Buffer.alloc(1025, 0x20), 'size');
+
+    // Key-bound node IDs. The handshake itself is honest; only the claimed ID differs.
+    const AK = boundNodeIdOf(alice.did), BK = boundNodeIdOf(bob.did);
+    const claim = (id, initiator, want) => {
+      const c = pair({ initiator });
+      add(id, bobSide([c.init, c.finish()], { peer: initiator }), ['reply', want]);
+    };
+    claim('bound-node-initiator', AK, 'established');
+    const mixed = pair({ responder: BK }), bound = pair({ initiator: AK, responder: BK });
+    add('bound-node-responder', aliceSide([mixed.response, mixed.accept()], { peer: BK }), ok);
+    add('bound-node-both', aliceSide([bound.response, bound.accept()], { self: AK, peer: BK }), ok);
+    claim('bound-node-of-other-key', boundNodeIdOf(stranger.did), 'node-id');
+    const other = pair({ responder: boundNodeIdOf(stranger.did) });
+    add('bound-node-of-other-key-responder', aliceSide([other.response, other.accept()], { peer: boundNodeIdOf(stranger.did) }), ['reply', 'node-id']);
+    claim('bound-node-hashed-from-did', 'k1' + sha256(utf8(alice.did)).slice(0, 32), 'node-id');
+    claim('bound-node-uppercase', 'k1' + AK.slice(2).toUpperCase(), 'node-id');
+    claim('bound-node-truncated', AK.slice(0, -1), 'node-id');
+    claim('bound-node-without-prefix', AK.slice(2), 'node-id');
+    claim('bound-node-prefix-on-short-id', 'k1' + A, 'node-id');
+
     add('reflected-binding', aliceSide([p.response, frame(ACCEPT, sid, p.finish().subarray(21 + 64))]), ['reply', 'decrypt']);
 
     const later = (id, frames, want) => add(id, bobSide([...up, ...frames]), [...ok, ...want]);

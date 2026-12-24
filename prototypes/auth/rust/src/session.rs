@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use ed25519_dalek::SigningKey;
+use ed25519_dalek::{SigningKey, VerifyingKey};
 use snow::{Builder, HandshakeState, StatelessTransportState};
 
 use crate::{canonical, crypto, fields, lower_hex, Result};
@@ -159,10 +159,22 @@ impl Channel {
         let key = crypto::verifying_key(did).ok_or("did")?;
         key.verify_strict(&binding_message(role, &self.hash), &sig)
             .map_err(|_| "binding-signature")?;
-        if &crypto::sha256(did.as_bytes())[..16] != peer {
+        if !node_id_matches(peer, did, &key) {
             return Err("node-id");
         }
         Ok(did.to_owned())
+    }
+}
+
+/// The form of `id` alone selects the rule, so a failed key-bound check never
+/// falls back to the 64-bit one.
+fn node_id_matches(id: &str, did: &str, key: &VerifyingKey) -> bool {
+    match id.strip_prefix("k1").filter(|hex| lower_hex(hex, 32)) {
+        Some(hex) => {
+            let input = [b"mistlib/node-id/v1\0".as_slice(), key.as_bytes()].concat();
+            crypto::sha256(&input)[..32] == *hex
+        }
+        None => crypto::sha256(did.as_bytes())[..16] == *id,
     }
 }
 

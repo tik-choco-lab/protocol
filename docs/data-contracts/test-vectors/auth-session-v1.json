@@ -1250,6 +1250,319 @@
       }
     },
     {
+      "id": "bound-node-initiator",
+      "kind": "session",
+      "input": {
+        "receiver": "responder",
+        "room": "room-jp",
+        "self": "6eb973e4adf21fb3",
+        "peer": "k1e7e979985837d1caf784f6946dc79136",
+        "dummySeedByte": 3,
+        "dummyStaticByte": 33,
+        "dummyEphemeralByte": 34,
+        "incoming": [
+          "006d730101abababababababababababababababab026169052a50773ac8d91773f2dc9662e12f0defe915e415b8a1c8e20a5a3d6ab2b843",
+          "006d730103ababababababababababababababababe86c81a880398a8d9bc21b322d8f524134ef9c0456a63ec2de76574116541dcace933a57b84f124be23a568b1f28e94fb2998a67ac195b92b9284feaaff172f3b9d2d963a0b4f2baf7ac7893e493b255ca192e9c3559723d3249b3e109a964fb8a1be67cc304af86d8ffbb4e46a7af5ac36961d58a399678c39888a9f47717ff353fb00ebda09b62c3ab0e72e45b19b9ffa64b5204243232c9c76c4d0aa989c620ca47153895c4d4bc8aa28fc37e0530be39312daacd67e23a88c111aeb39825cabed1d2479867df815f28688cf180100849059b597c3f25379b1062401e226fa4ac63f350ecb4141b8c1325f838c9dadcd451976702fe"
+        ]
+      },
+      "expected": {
+        "accepted": true,
+        "results": [
+          {
+            "outcome": "reply",
+            "frameHex": "006d730102abababababababababababababababab0faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20a7ed3a6a454f03d7bb49831f99155a0f5b30d08f206300ad054574e2c183e324640f0f4dd9f7f839ad9724fdc9ffd1efb06f390fd998ed2afd96adf0d5029d31"
+          },
+          {
+            "outcome": "established",
+            "peerDid": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX",
+            "handshakeHash": "2a8570d915451a50c67b4569ae3bdd2b12766a0e2f94f34d2eb6407e6c75e9ee",
+            "frameHex": "006d730104ababababababababababababababababcd5ca56f3e06ac02c65b2267c7483daeb8ee1c93f6b9456d3b02adcbf9ab2e57dc619572c848aef8fd4c7efd0d3947c20a66bd010f8c31a016d2777137c6164effddfa2f85a6e470372b02c358996b50c786fcbbf4440638efb5eea1a820bde0c172d216a98cd3c8f498a29890a644d090e19c6cd3191e58271631f57925d95bb96fe67c010ed24c119155f6c4f5f8b784dbf916420e76ac0e1e31cef9e578d6bbcdf95c94be36a72f20d0941612187755def84ecd20f3"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bound-node-responder",
+      "kind": "session",
+      "input": {
+        "receiver": "initiator",
+        "room": "room-jp",
+        "self": "256caa6764a528a2",
+        "peer": "k118e4571f9513f1af33b33331b68d7f2b",
+        "purpose": "ai",
+        "sidHex": "abababababababababababababababab",
+        "dummySeedByte": 1,
+        "dummyStaticByte": 17,
+        "dummyEphemeralByte": 18,
+        "incoming": [
+          "006d730102abababababababababababababababab0faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20a7ed3a6a454f03d7bb49831f99155a0f5b30d08f206300ad054574e2c183e32405e3d5bf7adfc7da8b0fd70e8c6a85254c8f0e2e78ac3af80a0c136249e43af7",
+          "006d730104ababababababababababababababababcd5ca56f3e06ac02c65b2267c7483daeb8ee1c93f6b9456d3b02adcbf9ab2e57dc619572c848aef8fd4c7efd0d3947c20a66bd010f8c31a016d2777137c6164effddfa2f85a6e470372b02c358996b66c382fd9cfc612406c4a6cb8db054b7ccc319ff05d5a6f9fcffcf9cb2c9873ee6e89f9848c30f1a690e5509c97228e06dce42f1350d79e5431ee043c9d492bbe3c7c6fa3851342d970f270fe7bad80fcdbb89f55ca2be36b86a2d59a3eb9b97b0551fb95a04704d"
+        ]
+      },
+      "expected": {
+        "accepted": true,
+        "init": "006d730101abababababababababababababababab026169052a50773ac8d91773f2dc9662e12f0defe915e415b8a1c8e20a5a3d6ab2b843",
+        "results": [
+          {
+            "outcome": "reply",
+            "frameHex": "006d730103ababababababababababababababababe86c81a880398a8d9bc21b322d8f524134ef9c0456a63ec2de76574116541dcaed04b788d2def6d907ef80fd00ae9814b88fe94478b964647e9a86b95bfec266b9d2d963a0b4f2baf7ac7893e493b255ca192e9c3559723d3249b3e109a964fb8a1be67cc304af86d8ffbb4e46a7af5ac36961d58a399678c39888a9f47717ff353fb00ebda09b62c3ab0e72e45b199c819b1551383d1a38d7d62c6c11bdaef126de232628c3d9e1f3a48a99e41f1265df3f2814b6d64ed2438895309eaf8104f0e0d7ef578224e39b782b59e1f1d64b7e427ca4597c2f050ede186900793a76fab511f276ecb4693bf9cd4b0d99ef9bc679272b320194"
+          },
+          {
+            "outcome": "established",
+            "peerDid": "did:key:z6MkvRXNYcE7MMduynWTgeKbDaT1iijDSC8pZqXZc8rHPrf2",
+            "handshakeHash": "f427939a3a33bda84209ea67fb7c657af4e19cd037351870252528bbc9b7db05"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bound-node-both",
+      "kind": "session",
+      "input": {
+        "receiver": "initiator",
+        "room": "room-jp",
+        "self": "k1e7e979985837d1caf784f6946dc79136",
+        "peer": "k118e4571f9513f1af33b33331b68d7f2b",
+        "purpose": "ai",
+        "sidHex": "abababababababababababababababab",
+        "dummySeedByte": 1,
+        "dummyStaticByte": 17,
+        "dummyEphemeralByte": 18,
+        "incoming": [
+          "006d730102abababababababababababababababab0faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20a7ed3a6a454f03d7bb49831f99155a0f5b30d08f206300ad054574e2c183e3248e1c53fbf71dbe056179571e767698ce5fde72f6f69363a66932cfda9fdbd99a",
+          "006d730104ababababababababababababababababcd5ca56f3e06ac02c65b2267c7483daeb8ee1c93f6b9456d3b02adcbf9ab2e57dc619572c848aef8fd4c7efd0d3947c20a66bd010f8c31a016d2777137c6164effddfa2f85a6e470372b02c358996b6dc981b887d367517bc68889a0a147b58acf42e432a885c6dcdbd7fa85f6a059c3e7f9d93bea3e204337083cc1631ffb76d90bf02a2d4db96e0d9c77e883919ef4d6e99f6245236caa522526cae4f37efea5acf55cb2be36983969a7619dd28a8113612c8fc0a76a"
+        ]
+      },
+      "expected": {
+        "accepted": true,
+        "init": "006d730101abababababababababababababababab026169052a50773ac8d91773f2dc9662e12f0defe915e415b8a1c8e20a5a3d6ab2b843",
+        "results": [
+          {
+            "outcome": "reply",
+            "frameHex": "006d730103ababababababababababababababababe86c81a880398a8d9bc21b322d8f524134ef9c0456a63ec2de76574116541dca29008e7047c149de6cf58a0b3d3a2190a28fb5f8ec3a7bf0ec9d3f78b587be98b9d2d963a0b4f2baf7ac7893e493b255ca192e9c3559723d3249b3e109a964fb8a1be67cc304af86d8ffbb4e46a7af5ac36961d58a399678c39888a9f47717ff353fb00ebda09b62c3ab0e72e45b1981f5b64968392c093af7e22c242db7ceff2ec4470a07cae78287a89399ce03273abf040a478df551c23d80ff1db98af332f4bbd1bf729e5bb9904b105f8cfcb303286419c1664a326122f4226801190165d8826df366ecb4481263af92fe752c1b3dd0b83f747de7"
+          },
+          {
+            "outcome": "established",
+            "peerDid": "did:key:z6MkvRXNYcE7MMduynWTgeKbDaT1iijDSC8pZqXZc8rHPrf2",
+            "handshakeHash": "15adbb8b4cf8171dc288c9edc66fc86c62bbfd191388c7362e6fb668b97a7e12"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bound-node-of-other-key",
+      "kind": "session",
+      "input": {
+        "receiver": "responder",
+        "room": "room-jp",
+        "self": "6eb973e4adf21fb3",
+        "peer": "k1be75aa028de3a1b71f5a40ad9de5fc70",
+        "dummySeedByte": 3,
+        "dummyStaticByte": 33,
+        "dummyEphemeralByte": 34,
+        "incoming": [
+          "006d730101abababababababababababababababab026169052a50773ac8d91773f2dc9662e12f0defe915e415b8a1c8e20a5a3d6ab2b843",
+          "006d730103ababababababababababababababababe86c81a880398a8d9bc21b322d8f524134ef9c0456a63ec2de76574116541dca725afece06ce6ffeb8fcadc06b0e3abee59d9ed1facc79ee82a3796163054a44b9d2d963a0b4f2baf7ac7893e493b255ca192e9c3559723d3249b3e109a964fb8a1be67cc304af86d8ffbb4e46a7af5ac36961d58a399678c39888a9f47717ff353fb00ebda09b62c3ab0e72e45b19b8be84044a26213c2be9d835531c9c83f17fae400a0aaaccfead8cdcaee1221037a42c1c3781844ff305b5e7178583ef03eb97c1be5a9f3ce8b34b0771accad3202863289c7d5c3d3e01f866665561026ba4bd3df276ecb4814802b0021ab9e650074845bb498b10"
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "results": [
+          {
+            "outcome": "reply",
+            "frameHex": "006d730102abababababababababababababababab0faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20a7ed3a6a454f03d7bb49831f99155a0f5b30d08f206300ad054574e2c183e324c8009ba9cf7228944a50ca83b52b2c8b7eadee251c204da9a218e44672cdac76"
+          },
+          {
+            "outcome": "dropped",
+            "reason": "node-id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bound-node-of-other-key-responder",
+      "kind": "session",
+      "input": {
+        "receiver": "initiator",
+        "room": "room-jp",
+        "self": "256caa6764a528a2",
+        "peer": "k1be75aa028de3a1b71f5a40ad9de5fc70",
+        "purpose": "ai",
+        "sidHex": "abababababababababababababababab",
+        "dummySeedByte": 1,
+        "dummyStaticByte": 17,
+        "dummyEphemeralByte": 18,
+        "incoming": [
+          "006d730102abababababababababababababababab0faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20a7ed3a6a454f03d7bb49831f99155a0f5b30d08f206300ad054574e2c183e324d585bf7082bb13197604621db3af629539436cb38976a877f0490507e692abee",
+          "006d730104ababababababababababababababababcd5ca56f3e06ac02c65b2267c7483daeb8ee1c93f6b9456d3b02adcbf9ab2e57dc619572c848aef8fd4c7efd0d3947c20a66bd010f8c31a016d2777137c6164effddfa2f85a6e470372b02c358996b44f3c4e586c1410e35eea7d59f966d86c2ec6ac922d4f6c2d5faf4afc0edb36af1fdbaf742866e214f150b34964304df31eb7be676537eb76e05ed57d2f489a2f3dbeda53e2d3768b7212210f493e45ed68fbda85ba2be364501f260ecb54e9b069a2dbb0add061c"
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "init": "006d730101abababababababababababababababab026169052a50773ac8d91773f2dc9662e12f0defe915e415b8a1c8e20a5a3d6ab2b843",
+        "results": [
+          {
+            "outcome": "reply",
+            "frameHex": "006d730103ababababababababababababababababe86c81a880398a8d9bc21b322d8f524134ef9c0456a63ec2de76574116541dca1c145ae65d4e7e6c45730fa104c7167ccd8e1e029aff2120deae768cbb27c690b9d2d963a0b4f2baf7ac7893e493b255ca192e9c3559723d3249b3e109a964fb8a1be67cc304af86d8ffbb4e46a7af5ac36961d58a399678c39888a9f47717ff353fb00ebda09b62c3ab0e72e45b19909c9618463f2a05088be1124c30d8b7d723ca13381eaad3db9dba998ae4372b76b6261100ae8418b715a39d27bfb5fe3eb4a6c4cc578a56df9f633279a3d081162f4072a15d69060d06c73e4b74400066dbe819f366ecb4c8554ce855020168bda0b61a3b21bbcf"
+          },
+          {
+            "outcome": "dropped",
+            "reason": "node-id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bound-node-hashed-from-did",
+      "kind": "session",
+      "input": {
+        "receiver": "responder",
+        "room": "room-jp",
+        "self": "6eb973e4adf21fb3",
+        "peer": "k1256caa6764a528a224a869c3a262233a",
+        "dummySeedByte": 3,
+        "dummyStaticByte": 33,
+        "dummyEphemeralByte": 34,
+        "incoming": [
+          "006d730101abababababababababababababababab026169052a50773ac8d91773f2dc9662e12f0defe915e415b8a1c8e20a5a3d6ab2b843",
+          "006d730103ababababababababababababababababe86c81a880398a8d9bc21b322d8f524134ef9c0456a63ec2de76574116541dcae99e8614d9099a9acc234f5337984e2e596f4c56f640f58335b69b90dab9d07bb9d2d963a0b4f2baf7ac7893e493b255ca192e9c3559723d3249b3e109a964fb8a1be67cc304af86d8ffbb4e46a7af5ac36961d58a399678c39888a9f47717ff353fb00ebda09b62c3ab0e72e45b1997bfb8367a380d5530f6e63a4533959ac408cc147706a0e5da898886aacf254956ba0f7501ae8573d00ba5ff1ab3aadf67f4a7d3d101ea3ccaed500356a0f39f421a6301bd41730e210bf1016d70442015afee1af176ecb4618dc87bf491b19e7f9beb29c3382bfd"
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "results": [
+          {
+            "outcome": "reply",
+            "frameHex": "006d730102abababababababababababababababab0faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20a7ed3a6a454f03d7bb49831f99155a0f5b30d08f206300ad054574e2c183e3247cb4297446d711174a9229da133d5d52094ad22b094298d6c225222b1269632d"
+          },
+          {
+            "outcome": "dropped",
+            "reason": "node-id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bound-node-uppercase",
+      "kind": "session",
+      "input": {
+        "receiver": "responder",
+        "room": "room-jp",
+        "self": "6eb973e4adf21fb3",
+        "peer": "k1E7E979985837D1CAF784F6946DC79136",
+        "dummySeedByte": 3,
+        "dummyStaticByte": 33,
+        "dummyEphemeralByte": 34,
+        "incoming": [
+          "006d730101abababababababababababababababab026169052a50773ac8d91773f2dc9662e12f0defe915e415b8a1c8e20a5a3d6ab2b843",
+          "006d730103ababababababababababababababababe86c81a880398a8d9bc21b322d8f524134ef9c0456a63ec2de76574116541dca10f34116807d956addb48c7bfc1de3f0fd6c046f5583ccde35efbc1893a11b3ab9d2d963a0b4f2baf7ac7893e493b255ca192e9c3559723d3249b3e109a964fb8a1be67cc304af86d8ffbb4e46a7af5ac36961d58a399678c39888a9f47717ff353fb00ebda09b62c3ab0e72e45b19b0a5be2a441c5607128df81840318a91d225d6460f23c68784f89bd29cd7213761c5680d3ab4dc62e14589f31e9ec9fe32c4a5f4de60a948b8b5651a75b5f2b9001e6c3b955c652d007eef08724f730714f9b723f376ecb42d4ab611e9219495e82784d913bdaa26"
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "results": [
+          {
+            "outcome": "reply",
+            "frameHex": "006d730102abababababababababababababababab0faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20a7ed3a6a454f03d7bb49831f99155a0f5b30d08f206300ad054574e2c183e324d63486ac7798085716292ecfb65c97d9ed48b3e5f8779351d56e72596ab40fe0"
+          },
+          {
+            "outcome": "dropped",
+            "reason": "node-id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bound-node-truncated",
+      "kind": "session",
+      "input": {
+        "receiver": "responder",
+        "room": "room-jp",
+        "self": "6eb973e4adf21fb3",
+        "peer": "k1e7e979985837d1caf784f6946dc7913",
+        "dummySeedByte": 3,
+        "dummyStaticByte": 33,
+        "dummyEphemeralByte": 34,
+        "incoming": [
+          "006d730101abababababababababababababababab026169052a50773ac8d91773f2dc9662e12f0defe915e415b8a1c8e20a5a3d6ab2b843",
+          "006d730103ababababababababababababababababe86c81a880398a8d9bc21b322d8f524134ef9c0456a63ec2de76574116541dca364b290357f7e4064c827744ee76508b2ce83dbd011362b8eeab8c4aaa48e827b9d2d963a0b4f2baf7ac7893e493b255ca192e9c3559723d3249b3e109a964fb8a1be67cc304af86d8ffbb4e46a7af5ac36961d58a399678c39888a9f47717ff353fb00ebda09b62c3ab0e72e45b19fc85b32c7e0f3b245a8eb8096756d7c3ef1ece127038b6e2d4819d9cba947d2d3b991d0237a9cd6ec01dfbc404978de33bf09386c447be3ee5b24b177991eb8341077a1e85584d0f132b98341f5d10067ac5a204f450ecb4671379d8003d253f7f96f4ff2101844d"
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "results": [
+          {
+            "outcome": "reply",
+            "frameHex": "006d730102abababababababababababababababab0faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20a7ed3a6a454f03d7bb49831f99155a0f5b30d08f206300ad054574e2c183e3241c24b9b45fecb12bf4cfc19a3f205b404be38c8047a96e3f709b48e21fed90cd"
+          },
+          {
+            "outcome": "dropped",
+            "reason": "node-id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bound-node-without-prefix",
+      "kind": "session",
+      "input": {
+        "receiver": "responder",
+        "room": "room-jp",
+        "self": "6eb973e4adf21fb3",
+        "peer": "e7e979985837d1caf784f6946dc79136",
+        "dummySeedByte": 3,
+        "dummyStaticByte": 33,
+        "dummyEphemeralByte": 34,
+        "incoming": [
+          "006d730101abababababababababababababababab026169052a50773ac8d91773f2dc9662e12f0defe915e415b8a1c8e20a5a3d6ab2b843",
+          "006d730103ababababababababababababababababe86c81a880398a8d9bc21b322d8f524134ef9c0456a63ec2de76574116541dca833c1d7add3bedf12e785126cbf3bd2556e61b1f14d723c86571191b2ed4546cb9d2d963a0b4f2baf7ac7893e493b255ca192e9c3559723d3249b3e109a964fb8a1be67cc304af86d8ffbb4e46a7af5ac36961d58a399678c39888a9f47717ff353fb00ebda09b62c3ab0e72e45b19bea5be0c6c4f2a093b8aef0822208299d20aa3190802c4c6e4a89f99aecf3e554f8b260a1ca1f352e41ffbd43dcccfe564ebafe7d8679b7def9e3e37448788850a184a14ab735e123020e77a4c666f3240efe93ff440ecb43fa8aeb27d386bd348b2d9638893b975"
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "results": [
+          {
+            "outcome": "reply",
+            "frameHex": "006d730102abababababababababababababababab0faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20a7ed3a6a454f03d7bb49831f99155a0f5b30d08f206300ad054574e2c183e324885e2914f14792ab386e1385413bccc0a540bed5494aa10a722e0a138f78d358"
+          },
+          {
+            "outcome": "dropped",
+            "reason": "node-id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bound-node-prefix-on-short-id",
+      "kind": "session",
+      "input": {
+        "receiver": "responder",
+        "room": "room-jp",
+        "self": "6eb973e4adf21fb3",
+        "peer": "k1256caa6764a528a2",
+        "dummySeedByte": 3,
+        "dummyStaticByte": 33,
+        "dummyEphemeralByte": 34,
+        "incoming": [
+          "006d730101abababababababababababababababab026169052a50773ac8d91773f2dc9662e12f0defe915e415b8a1c8e20a5a3d6ab2b843",
+          "006d730103ababababababababababababababababe86c81a880398a8d9bc21b322d8f524134ef9c0456a63ec2de76574116541dca9625816094741ed8103a78cff1ab9b45dfa79053f3e239ccb20f843231e95952b9d2d963a0b4f2baf7ac7893e493b255ca192e9c3559723d3249b3e109a964fb8a1be67cc304af86d8ffbb4e46a7af5ac36961d58a399678c39888a9f47717ff353fb00ebda09b62c3ab0e72e45b199a8e934b5727353c2be9ba3b6c569bb2e404dd30040998efed9afe8da6c5372e7bb5113c39a0fa7ad308e2db26849ae02ab781eaa604bd4dd3bc662f78b6e4be1d38740c8a3c760a033de37a1f4d1f3e74f5e96df476ecb42b1c76c66f7ffe176fae25c68cf097b0"
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "results": [
+          {
+            "outcome": "reply",
+            "frameHex": "006d730102abababababababababababababababab0faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20a7ed3a6a454f03d7bb49831f99155a0f5b30d08f206300ad054574e2c183e324a22681c6fb85eceb8cd7a0d5e2ea423e54c239beedac3994d427253302b3e9b1"
+          },
+          {
+            "outcome": "dropped",
+            "reason": "node-id"
+          }
+        ]
+      }
+    },
+    {
       "id": "reflected-binding",
       "kind": "session",
       "input": {

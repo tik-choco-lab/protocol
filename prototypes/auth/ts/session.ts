@@ -78,6 +78,14 @@ function bindingMessage(role: Role, hash: Buffer): Buffer {
   return Buffer.concat([utf8('mistl/peer-session/v1/binding|' + role + '\0'), hash]);
 }
 
+function nodeIdMatches(id: string, did: string, key: KeyObject): boolean {
+  if (id.startsWith('k1') && isHex(id.slice(2), 32)) {
+    const publicKey = key.export({ type: 'spki', format: 'der' }).subarray(-32);
+    return id.slice(2) === sha256('mistlib/node-id/v1\0', publicKey).toString('hex', 0, 16);
+  }
+  return id === sha256(did).toString('hex', 0, 8);
+}
+
 function verifyBinding(transport: Transport, ciphertext: Buffer, role: Role, peer: string): string {
   check(ciphertext.length <= maxBindingCiphertext, 'size');
   const plaintext = transport.receive.decrypt(0n, ciphertext);
@@ -95,7 +103,7 @@ function verifyBinding(transport: Transport, ciphertext: Buffer, role: Role, pee
   const key = didKey(binding.did);
   check(key, 'did');
   check(verifyText(key, bindingMessage(role, transport.hash), signature), 'binding-signature');
-  check(sha256(binding.did).toString('hex').slice(0, 16) === peer, 'node-id');
+  check(nodeIdMatches(peer, binding.did, key), 'node-id');
   return binding.did;
 }
 
