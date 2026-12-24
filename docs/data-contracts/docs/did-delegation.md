@@ -265,11 +265,9 @@ type RevocationV1 = {
 | root の保持者 | コマンド | 備考 |
 |---|---|---|
 | mistsign の鍵ストア | `mistsign key revoke --leaf DID [--at 時刻] [--reason 文] [--from 既存文書] [-o 出力]` | mistsign 自身の鍵が root の場合 |
-| mistl | `mistl key export \| mistsign key revoke --root-key - --import-passphrase-file F --leaf DID …` | mistl は失効文書を作らない。`mistl key export` の暗号化 JSON を一時的に mistsign へ渡し、mistsign は root 鍵を鍵ストアに保存せずに署名する(tc-sign develop の 5ac9e32 以降。未リリース)。パスフレーズは mistl 側の `MISTL_KEY_PASSPHRASE` と同じもの |
+| mistl | `mistl key revoke --leaf DID [--at 時刻] [--reason 文] [--from 既存文書] [-o 出力]` | daemon が root 鍵で署名し、鍵は mistl の外に出ない。以前の失効は自動で引き継ぐ |
 
-mistl の daemon が root 鍵で署名する `mistl key revoke`(root 鍵を外に出さない方式)は
-2026-12-09 時点で mistl のどのブランチにも実装がない。これが入るまでは上の `--root-key` を使う。
-実装されたら、出力は同じ `tc-sign:revocation` v1 で、検証側の変更は要らない。
+`mistl key export` で書き出した鍵を `mistsign key revoke --root-key` に渡す方法は、root 鍵が mistl の外に出るため使わない。
 
 ### 配布と取得
 
@@ -330,6 +328,9 @@ mistl を使わないユーザーは何もしなくてよい(手順 0 件、現�
   ペアリングのために恒久的な穴を開けるのは割に合わない。
 
 ## 未決事項
+
+用途の制限と P2P での失効は、後継の草案 [Grant](../../plans/auth/grant.md) と
+[状態記録](../../plans/auth/state.md) で検討している(未承認。v1 の規則はこの文書のまま)。
 
 - [ ] P2P ワイヤの送信者解決に失効文書を適用するか(現状は適用しない。配布経路と、
       受信時点で文書を持っていない場合の扱いを決める必要がある)。

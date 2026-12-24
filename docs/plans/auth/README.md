@@ -1,0 +1,108 @@
+# 計画書: 認証済みセッション・Grant・状態記録(草案)
+
+Status: **提案・未承認**(確定した契約ではない。既存の仕様・データ・ワイヤ形式は変更しない)
+Created: 2026-12-24
+対象: mistl、mistseed、mistai、mistsign(TypeScript / CLI)
+
+相手が誰で、何をしてよいかを、手元の検証だけで判断するための 3 つの仕様の草案。認証サーバー、全体の台帳、
+全員の合意は置かない。
+
+| 文書 | 決めること | 検証ベクタ |
+|---|---|---|
+| [session.md](session.md) | 通信相手の DID を通信路に束縛する | [auth-session-v1.json](../../data-contracts/test-vectors/auth-session-v1.json) |
+| [grant.md](grant.md) | 用途・資源・期限を限った権限の委譲 | [auth-grant-v1.json](../../data-contracts/test-vectors/auth-grant-v1.json) |
+| [state.md](state.md) | 端末の一覧、失効、root 鍵の引き継ぎ | [auth-state-v1.json](../../data-contracts/test-vectors/auth-state-v1.json) |
+
+ベクタの形式は [test-vectors/README.md](../../data-contracts/test-vectors/README.md) に書く。mistseed へ写すときは、
+mistseed の `scripts/sync-vectors.mjs` の `files` に上の 3 つのファイル名を足す。
+
+## 守る不変条件
+
+> ノード ID(`from`)は宛先・経路・流量制限にだけ使う。許可の根拠は、通信路に束縛した DID か、
+> メッセージ自体の署名だけ。
+
+- 認証の情報が無い、古い、読めないときに、「検証なしで許可」へ切り替えない。
+- 知らない用途・版・フィールドは拒否する。
+- 中継ノード、Nostr relay、保存先は信頼しない。これらが悪意を持っても、できるのは遅延・欠落・観測まで。
+
+## 共通の規則
+
+- **正規 JSON と厳密なパース**は [signed-envelope-v2.md](../../data-contracts/docs/signed-envelope-v2.md) の
+  「正規 JSON」の節に従う(ベクタは `canonical-json.json`)。拒否の理由の名前も同じものを使う。
+- **DID** は 56 文字の Ed25519 `did:key`。小さい位数の点と、正規でない符号化(y ≥ 2^255 − 19)の公開鍵は拒否する。
+  署名の検証より前に調べる。
+- **base64url** は padding なしの正規形(復号して再び符号化すると同じ文字列)だけを受け入れる。
+- **時刻**は Unix epoch のミリ秒(非負の安全な整数)。
+- **ID**(セッションの `sid`、Grant の `id`)は 16 byte の乱数を小文字の hex 32 桁で書いたもの。
+- **フィールドの集合は完全一致**。Envelope v2 は未知のフィールドを無視してよいが、ここでは拒否する。
+  理解できない制限を無視すると、発行者の意図より広い権限を認めてしまうため。
+- **署名の接頭辞**は種類ごとに分ける。`mist-grant/v1\n`、`mist-state/v1\n`、`mistl/peer-session/v1/binding|…`。
+  MCP の値(`mist-mcp/…`)と Envelope v2 の値(`tc-signed-envelope/v2\n`)は使わない。
+
+`accepted: false` の `reason` は試験用の名前で、相手に返すエラーではない。相手には、どの検査で落ちたかを知らせない。
+
+## 3 つをつなぐ流れ
+
+1. 用途ごとにセッションを張り、相手の DID(`holder`)を得る。
+2. 相手は、必要なら Grant と状態記録を `capability` のセッションで提示する。
+3. 受け手は Grant を検証し、`person`(行為の主体)と `authority`(許可した人)を得る。
+4. 失効と状態記録を確かめ、手元の規則(deny → allow → Grant)で決める。
+
+| 判断 | 規則 |
+|---|---|
+| `peer.person` | 有効な Grant があればその `person`、無ければ `holder`。セッションが無ければ未定義 |
+| `peer.can(用途, 操作, 資源)` | セッションの用途が同じで、次のどちらかのときだけ真。ほかはすべて偽。(1) 手元の allow 規則が、`person` にその操作と資源を認めている。(2) `guest` を含む Grant が、同じ操作と資源について[検証](grant.md#検証)を通る |
+| deny | `holder`、`person`、Grant の鎖に出てくる DID のどれに当たっても効く |
+
+`peer.can(用途)` と短く書けるのは、操作が 1 つで資源を分けない用途(`ai` など)だけ。操作か資源を省いた呼び出しは、
+`escrow` や `tunnel` では偽を返す。呼び出しのたびに判断し、結果を覚えておかない。
+
+一度セッションで認証できた相手の DID は記憶し、以後はその相手を名乗る未認証の接続を本人と認めない(旧版への引き下げを防ぐ)。
+
+位置同期などの高頻度の配信は、1 通ごとに署名しない。直接の相手とはセッションで守る。中継されたものは「未認証」と示し、
+権限の判断に使わない。
+
+## 前提にした未承認の提案
+
+| ID | この草案での扱い | 覆った場合に直す範囲 |
+|---|---|---|
+| D1 認証は先に mistl / mistai のセッション層に置く | session.md 全体の前提 | session.md の運び方。握手と束縛は接続層でも使える |
+| D2 did:key を続ける | DID の形式 | 3 文書すべて |
+| D6 委譲の期限は既定 7〜14 日で自動更新 | 既定 7 日、上限 14 日 | grant.md の期限の表 |
+| D7 DelegationV1、mistl-cap-v1、MCP ticket を Grant に統合する | grant.md 全体の前提 | grant.md |
+| D8 失効は root が署名する状態記録を gossip で配る | state.md 全体の前提 | state.md と、grant.md の失効の節 |
+
+## オーナーに決めてほしいこと
+
+数値はすべて候補。実装は「推奨」に従って試作できるが、公開の版に入れる前に決める。
+
+| # | 論点 | 推奨 |
+|---|---|---|
+| Q1 | D1・D2・D6・D7・D8 を承認するか | 承認 |
+| Q2 | DelegationV1 の受け入れ終了日([候補](grant.md#delegationv1-との関係)) | 候補 A |
+| Q3 | 期限の上限。tunnel と agreement を 24 時間、ほかを 14 日にするか | この値。file-sign を 24 時間に含めると、手元で署名するたびに mistl が要る |
+| Q4 | mistl-cap-v1 の最長 366 日を 14 日に縮めるか | 縮める。長く渡したい相手は allow 規則に載せる |
+| Q5 | `rel`(本人の端末か、ほかの人への許可か)と `act`(操作)を必須に加えるか | 加える。無いと、許可を渡した相手が本人として扱われ得る |
+| Q6 | 状態記録を取得できないとき、tunnel と agreement を拒否するか | 拒否。ほかの用途は Grant の期限まで許可する |
+| Q7 | 重い用途に要る状態記録の新しさ | 24 時間。mistl が 6 時間ごとに番号を進めて署名し直す |
+| Q8 | 端末の一覧を、記録を受け取った人全員に見せてよいか | よい。端末名は入れない。台数と DID の対応は見える |
+| Q9 | 次の root 鍵の作成を必須にするか | 任意。作っていない人には警告を出す |
+| Q10 | root の引き継ぎ後、相手側の許可を新しい root に自動で移すか | 移さず、利用者が確かめる。軽い用途だけ自動にする案もある |
+| Q11 | 受け手による再委譲を禁じる印を足すか | v1 では足さない。mistl-cap-v1 と同じく、狭めた再委譲を認める |
+| Q12 | この草案をいつ公開するか(D5) | 修正版を出した後 |
+| Q13 | セッションの wire を、mistl の暫定の実装のまま確定するか | 確定する。順不同の配送と再送の検出をすでに扱えている |
+| Q14 | セッションの用途に `chat` と `profile` を足すか | 足す。無いと、チャットのアプリが `peer.person` を使えない |
+
+## 試作
+
+仕様とベクタに食い違いが無いことを確かめるためのもの。製品には使わない。生成スクリプトとは別に、仕様から書いた。
+
+| 言語 | 場所 | 対象 | 実行 |
+|---|---|---|---|
+| TypeScript | [prototypes/auth/ts](../../../prototypes/auth/ts) | 3 ファイルすべて | `node prototypes/auth/ts/run.ts` |
+| Rust | [prototypes/auth/rust](../../../prototypes/auth/rust) | 3 ファイルすべて(Noise は `snow`) | `cargo test --locked --manifest-path prototypes/auth/rust/Cargo.toml` |
+| Go | [internal/authdraft](../../../internal/authdraft) | Grant と状態記録(mistsign に関わる部分) | `go test ./internal/authdraft` |
+
+TypeScript は、型の除去が有効な Node.js 22.18 以降で動く(配布元によっては無効になっている。その場合は公式のビルドを使う)。
+
+セッションを Go で試さないのは、mistsign が通信路を持たず、オフラインの検証だけを行うため。

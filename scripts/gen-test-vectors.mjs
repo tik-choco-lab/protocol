@@ -11,6 +11,7 @@ import {
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { authVectors } from './auth-vectors.mjs';
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'data-contracts', 'test-vectors');
 const DOMAIN = 'tc-signed-envelope/v2\n';
@@ -688,6 +689,13 @@ const outputs = {
   'tc-profile.json': profileVectors(),
   'tcav-v1.json': tcavVectors(),
   'vrm-ref.json': refVectors(),
+  // Drafts (docs/plans/auth/): proposals, not contracts.
+  ...authVectors({ canonical, strictParse, fixtureKey, publicFixture, keyFromDid, fromBase58, decodeB64url, signText,
+    checkSignature, requireThat, reject, actualResult, object, own, uint, utf8, sha256, base58,
+    signBytes: (key, bytes) => sign(null, bytes, key.privateKey),
+    verifyBytes: (did, bytes, signature) => {
+      try { return verify(null, bytes, keyFromDid(did), decodeB64url(signature, 64)); } catch { return false; }
+    } }),
 };
 if (!checkOnly) mkdirSync(OUT, { recursive: true });
 let stale = false;
