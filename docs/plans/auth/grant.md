@@ -1,6 +1,6 @@
 # Grant v1(草案)
 
-Status: **提案・未承認**([README](README.md) の D2・D6・D7 が前提)
+Status: **草案**([README](README.md#承認済みの方針) の D2・D6・D7 は承認済み。細部は設計案)
 
 権限の委譲を 1 つの形式にまとめる。`DelegationV1`(本人の端末)、`mistl-cap-v1`(ほかの人への許可)、MCP ticket を
 これに置き換える。土台は `mistl-cap-v1` の「子は親より広くできない」という規則。

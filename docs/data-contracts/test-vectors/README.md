@@ -66,8 +66,8 @@ CID は元テストの固定参照文字列で、ここで TCAV のバイト列�
 
 ### 認証の草案
 
-`auth-*-v1.json` は、オーナー未承認の草案([docs/plans/auth/](../../plans/auth/README.md))のベクタで、`status` が
-`draft` になっている。承認までに値が変わることがある。生成は `scripts/auth-vectors.mjs` にあり、
+`auth-*-v1.json` は、草案([docs/plans/auth/](../../plans/auth/README.md))のベクタで、`status` が
+`draft` になっている。細部が確定するまでに値が変わることがある。生成は `scripts/auth-vectors.mjs` にあり、
 `gen-test-vectors.mjs` から実行される。
 
 `keys` は名前ごとのダミー鍵。`dummySeedByte` を 32 回並べた byte 列が Ed25519 の seed になる。`expected.reason` は、
