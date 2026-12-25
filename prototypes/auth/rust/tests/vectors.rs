@@ -1,6 +1,8 @@
 use std::{fs, path::Path};
 
-use auth_draft::{canonical, crypto, envelope, grant, message, pairing, session, state, Result};
+use auth_draft::{
+    canonical, crypto, envelope, grant, message, pairing, session, state, vault, Result,
+};
 use serde_json::{json, Value};
 
 fn load(name: &str) -> Value {
@@ -426,6 +428,14 @@ fn auth_pairing() {
     });
 }
 
+/// The message, filled up with spaces to `padTo` bytes.
+fn padded(input: &Value) -> Vec<u8> {
+    let width = input.get("padTo").map_or(0, |n| n.as_u64().unwrap());
+    let mut raw = string(input, "message").as_bytes().to_vec();
+    raw.resize(raw.len().max(width.try_into().unwrap()), b' ');
+    raw
+}
+
 #[test]
 fn auth_messages() {
     let file = load("auth-message-v1.json");
@@ -433,12 +443,7 @@ fn auth_messages() {
     check(&file, |case| {
         let input = &case["input"];
         match string(case, "kind") {
-            "parse" => {
-                let width = input.get("padTo").map_or(0, |n| n.as_u64().unwrap());
-                let mut raw = string(input, "message").as_bytes().to_vec();
-                raw.resize(raw.len().max(width.try_into().unwrap()), b' ');
-                verdict(message::parse(&raw))
-            }
+            "parse" => verdict(message::parse(&padded(input))),
             "exchange" => {
                 let roots = strings(input, "knownRoots");
                 let now = input["now"].as_i64().unwrap();
@@ -451,5 +456,37 @@ fn auth_messages() {
             }
             kind => panic!("unknown message case kind {kind}"),
         }
+    });
+}
+
+#[test]
+fn auth_vault() {
+    let file = load("auth-vault-v1.json");
+    keys(&file);
+    check(&file, |case| {
+        let input = &case["input"];
+        let now = || input["now"].as_i64().unwrap();
+        let message = || string(input, "message").as_bytes();
+        let set = || vault::Set::read(&input["set"]);
+        verdict(match string(case, "kind") {
+            "parse" => vault::parse(&padded(input)),
+            "hello" => {
+                let clean = input["clean"].as_bool().unwrap();
+                vault::hello(set(), clean, now(), string(input, "newCode"), message())
+                    .map(|(set, reply)| json!({"set": set.json(), "reply": reply}))
+            }
+            "remove" => {
+                let set = set().map(|set| set.remove_device(now(), string(input, "newCode")));
+                Ok(json!({"set": set.map(|set| set.json())}))
+            }
+            "codes" => {
+                let held = &input["held"];
+                let held = held["root"].as_str().zip(held["at"].as_i64());
+                let peer = string(input, "peer");
+                vault::take(input["root"].as_str(), peer, held, now(), message())
+                    .map(|set| set.json())
+            }
+            kind => panic!("unknown vault case kind {kind}"),
+        })
     });
 }

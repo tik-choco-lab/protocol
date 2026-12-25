@@ -1,11 +1,12 @@
 # 計画書: 認証済みセッション・Grant・状態記録
 
-Status: [セッション](session.md)は**確定**。[Grant](grant.md) と[状態記録](state.md)は**草案**(方針 D1〜D8、細部 Q2〜Q11、同一アカウントの S1〜S11 は承認済み。
+Status: [セッション](session.md)は**確定**。[Grant](grant.md)、[状態記録](state.md)、[保管庫コードの配布](vault.md)は**草案**
+(方針 D1〜D8、細部 Q2〜Q11、同一アカウントの S1〜S11、データの同期の V1〜V5 は承認済み。
 製品の実装でベクタを通し、下の「[まだ決めていないこと](#まだ決めていないこと)」が片付いたら確定する)
 Created: 2026-12-24
 対象: mistl、mistseed、mistai、mistsign(TypeScript / CLI)
 
-相手が誰で、何をしてよいかを、手元の検証だけで判断するための 3 つの仕様。認証サーバー、全体の台帳、
+相手が誰で、何をしてよいかを、手元の検証だけで判断するための 3 つの仕様と、その上で本人の端末に保管庫コードを配る仕様。認証サーバー、全体の台帳、
 全員の合意は置かない。
 
 | 文書 | 状態 | 決めること | 検証ベクタ |
@@ -13,9 +14,10 @@ Created: 2026-12-24
 | [session.md](session.md) | 確定 | 通信相手の DID を通信路に束縛する | [auth-session-v1.json](../../data-contracts/test-vectors/auth-session-v1.json) |
 | [grant.md](grant.md) | 草案 | 用途・資源・期限を限った権限の委譲 | [auth-grant-v1.json](../../data-contracts/test-vectors/auth-grant-v1.json) |
 | [state.md](state.md) | 草案 | 端末の一覧、失効、root 鍵の引き継ぎ | [auth-state-v1.json](../../data-contracts/test-vectors/auth-state-v1.json) |
+| [vault.md](vault.md) | 草案 | 本人の端末への保管庫コードの配布 | [auth-vault-v1.json](../../data-contracts/test-vectors/auth-vault-v1.json) |
 
 ベクタの形式は [test-vectors/README.md](../../data-contracts/test-vectors/README.md) に書く。mistseed へ写すときは、
-mistseed の `scripts/sync-vectors.mjs` の `files` に、上の 3 つと[運び方](#運び方)のファイル名を足す。
+mistseed の `scripts/sync-vectors.mjs` の `files` に、上の 4 つと[運び方](#運び方)のファイル名を足す。
 
 ## 守る不変条件
 
@@ -130,6 +132,18 @@ mistseed の `scripts/sync-vectors.mjs` の `files` に、上の 3 つと[運び
 | S10 | 外出先からの解除 | S9 と同じパスキーで行う | [まだ決めていないこと](#まだ決めていないこと) |
 | S11 | 他人が管理する機械 | root を置かない。接続先として使い、相手の allow 規則には、端末ではなく利用者の root の DID を載せる | [3 つをつなぐ流れ](#3-つをつなぐ流れ) |
 
+### データの同期
+
+本人のどの端末でも同じデータを出す方針。2026-12-25 にオーナーが承認した。最初の対象は tc-storage、tc-books、tc-note、tc-chat。
+
+| # | 論点 | 決定 | 仕様 |
+|---|---|---|---|
+| V1 | 複数の端末のデータ | ペアリングすれば自動で同じデータを出す。mistseed が mistvault を包む | [vault.md](vault.md) |
+| V2 | バックアップの画面 | なくす。困る状況だけ小さく示す。「データが無い」と「確認できていない」を区別する | [前の保管庫から移す](vault.md#前の保管庫から移す) |
+| V3 | 誤った削除への備え | 「元に戻す」と 30 日のゴミ箱を共通で用意する。できるまで、書き出しやバックアップの画面を消さない | mistseed の実装で扱う |
+| V4 | 保存の形式 | 今の tc-escrow v1 のまま進める。[共有保管庫の v2](../mistvault-shared-auth-v2.md) は後にする | [vault.md](vault.md) の前提 |
+| V5 | 最初の対象 | 上の 4 つ | 各アプリの実装で扱う |
+
 ### 運び方
 
 T15 と T23 で決めるとしていた形式は、mistseed の実装を元に決めた。実装の間で同じ byte 列を扱えるよう、ベクタを置く。
@@ -146,6 +160,8 @@ T15 と T23 で決めるとしていた形式は、mistseed の実装を元に�
 
 | 論点 | 決める作業 |
 |---|---|
+| 期限切れの `escrow` の Grant も、`chat` と `profile` のように自動で戻すか(S8 の範囲。今は戻さないので、7 日以上 root に届かない端末は、新しい保管庫コードを受け取るのにつなぎ直しが要る。オーナーが決める) | T32 |
+| 外した端末が、項目ごとの部屋を読み書きできる問題への対処([残る危険](vault.md#端末を外す)) | T35〜T36 |
 | 合意書と時刻証明に、状態記録の digest を含める方法 | T20 |
 | 2 台目の mistl を `native` の端末として載せるために、ペアリングで種類を伝える方法 | T30 |
 | 端末が `tunnel` の再開を頼む `capability` のメッセージ | T31 の段階 1 |
@@ -159,7 +175,7 @@ DelegationV1 以外の旧形式(wireSign v1 など)の読み取りをいつ終�
 
 | 言語 | 場所 | 対象 | 実行 |
 |---|---|---|---|
-| TypeScript | [prototypes/auth/ts](../../../prototypes/auth/ts) | 認証の 5 ファイルと `signed-envelope-v2.json`、`canonical-json.json` | `node prototypes/auth/ts/run.ts` |
+| TypeScript | [prototypes/auth/ts](../../../prototypes/auth/ts) | 認証の 6 ファイルと `signed-envelope-v2.json`、`canonical-json.json` | `node prototypes/auth/ts/run.ts` |
 | Rust | [prototypes/auth/rust](../../../prototypes/auth/rust) | 同上(Noise は `snow`) | `cargo test --locked --manifest-path prototypes/auth/rust/Cargo.toml` |
 | Go | [internal/authdraft](../../../internal/authdraft) | Grant と状態記録(mistsign に関わる部分) | `go test ./internal/authdraft` |
 

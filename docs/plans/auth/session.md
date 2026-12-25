@@ -27,7 +27,7 @@ MCP の wire と、プロローグ・署名の接頭辞の値は使い回さな�
 | `tunnel` | トンネルの接続・データ・終了、提案、承認の通知、stdio |
 | `ai` | 推論の要求と応答、相手ごとの告知 |
 | `escrow` | 預かりの要求と応答 |
-| `capability` | [Grant](grant.md) と[状態記録](state.md)の提示・配布(Grant に切り替わるまでは `mistl-cap-v1`) |
+| `capability` | [Grant](grant.md) と[状態記録](state.md)の提示・配布(Grant に切り替わるまでは `mistl-cap-v1`)、本人の端末への[保管庫コード](vault.md)の配布 |
 | `chat` | チャットのアプリが、直接の相手とやりとりするデータ |
 | `profile` | 相手のプロフィールの提示と取り寄せ |
 

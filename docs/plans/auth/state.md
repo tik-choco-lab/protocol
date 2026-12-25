@@ -166,7 +166,7 @@ root は mistl が持ち、1 人に 1 つとする(S1)。ブラウザと 2 台�
 ### `capability` のメッセージ
 
 用途 `capability` の[セッション](session.md)で、Grant の提示と状態記録の交換に使う。1 つのメッセージが 1 つの JSON で、
-UTF-8 で 524288 byte(512 KiB)まで。
+UTF-8 で 524288 byte(512 KiB)まで。同じセッションで[保管庫コード](vault.md#メッセージ)も運ぶ。そちらは `t` が違う。
 
 ```ts
 type AuthMessage = { t: 'mist-auth', v: 1 } & (

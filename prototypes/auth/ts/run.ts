@@ -11,6 +11,7 @@ import { exchange, parseMessage, type ExchangeInput } from './message.ts';
 import { derive, readRequest, readResponse, type PairingInput } from './pairing.ts';
 import { runSessionCase, type SessionCase } from './session.ts';
 import { mergeStates, mistsignRevocation, stateDigest, stateDomain, StateStore, type MergeInput } from './state.ts';
+import { answerHello, parseVaultMessage, removeDevice, takeCodes, type VaultInput } from './vault.ts';
 
 type Vector = { id: string; expected: unknown };
 type Suite<T extends Vector> = { cases: T[] };
@@ -40,6 +41,7 @@ type MessageVector = Vector & (
   | { kind: 'parse'; input: { message: string; padTo?: number } }
   | { kind: 'exchange'; input: ExchangeInput }
 );
+type VaultVector = Vector & { [K in keyof VaultInput]: { kind: K; input: VaultInput[K] } }[keyof VaultInput];
 type CanonicalVector = Vector & { kind?: never; input: string } | Vector & { kind?: never; inputHex: string };
 
 const vectors = new URL('../../../docs/data-contracts/test-vectors/', import.meta.url);
@@ -212,6 +214,17 @@ runSuite(messageFile, readSuite<Suite<MessageVector>>(messageFile), test => {
     case 'parse': return parseMessage(test.input);
     case 'exchange': return exchange(test.input);
     default: throw new Error('Unknown message case kind');
+  }
+});
+
+const vaultFile = 'auth-vault-v1.json';
+runSuite(vaultFile, readSuite<Suite<VaultVector>>(vaultFile), test => {
+  switch (test.kind) {
+    case 'parse': return parseVaultMessage(test.input);
+    case 'hello': return answerHello(test.input);
+    case 'remove': return removeDevice(test.input);
+    case 'codes': return takeCodes(test.input);
+    default: throw new Error('Unknown vault case kind');
   }
 });
 

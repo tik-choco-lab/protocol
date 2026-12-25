@@ -8,6 +8,7 @@ pub mod message;
 pub mod pairing;
 pub mod session;
 pub mod state;
+pub mod vault;
 
 use serde_json::Value;
 

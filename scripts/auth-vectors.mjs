@@ -1,5 +1,5 @@
 // Fixtures for the auth specs (docs/plans/auth/*.md): session (final), grant, state
-// records, pairing and capability messages (drafts). Imported by gen-test-vectors.mjs, which passes the shared
+// records, pairing, capability messages and vault codes (drafts). Imported by gen-test-vectors.mjs, which passes the shared
 // canonical-JSON / Ed25519 helpers. Test keys only; the Noise code below exists
 // to pin bytes with fixed ephemeral keys and must never be used in a product.
 
@@ -1115,9 +1115,201 @@ export function authVectors(h) {
     return { spec: 'mist-auth v1 (draft)', status: 'draft', note: NOTE, keys, cases: rows };
   }
 
+  // ------------------------------------------------------------ vault codes
+  const VAULT_FIELDS = { hello: ['at', 'code'], check: ['room', 'slots'], moved: ['room', 'slots'], host: ['rooms'],
+    codes: ['at', 'code', 'previous'], heads: ['room', 'heads'], hosted: ['rooms'] };
+  const vaultCode = (c) => typeof c === 'string' && /^tcv1-[a-z2-7]{25}[aeimquy4]$/.test(c);
+  const vaultRoom = (r) => typeof r === 'string' && r.startsWith('tce-') && hex(r.slice(4), 24);
+  function parseVault(raw) {
+    requireThat(raw.length <= 16 * 1024, 'size');
+    const m = strictParse(raw);
+    requireThat(object(m) && m.t === 'mist-vault' && m.v === 1 && typeof m.type === 'string' && own(VAULT_FIELDS, m.type) &&
+      exactKeys(m, ['t', 'v', 'type', ...VAULT_FIELDS[m.type]]), 'schema');
+    const distinct = (l) => new Set(l).size === l.length;
+    const list = (l, id, test) => Array.isArray(l) && l.length >= 1 && l.length <= 64 && l.every(test) && distinct(l.map(id));
+    const self = (x) => x, slot = (x) => hex(x, 32);
+    const valid = {
+      hello: () => (m.at === null || (uint(m.at) && m.code !== null)) && (m.code === null || vaultCode(m.code)),
+      check: () => vaultRoom(m.room) && list(m.slots, self, slot),
+      moved: () => vaultRoom(m.room) && list(m.slots, self, slot),
+      host: () => list(m.rooms, self, vaultRoom),
+      codes: () => uint(m.at) && vaultCode(m.code) && Array.isArray(m.previous) && m.previous.length <= 32 &&
+        m.previous.every((p) => exactKeys(p, ['code', 'sealed']) && vaultCode(p.code) && typeof p.sealed === 'boolean') &&
+        distinct([m.code, ...m.previous.map((p) => p.code)]),
+      heads: () => vaultRoom(m.room) && list(m.heads, (h) => h.slot, (h) => exactKeys(h, ['slot', 'head']) && slot(h.slot) &&
+        (h.head === null || hex(h.head, 64))),
+      hosted: () => list(m.rooms, (r) => r.room, (r) => exactKeys(r, ['room', 'state']) && vaultRoom(r.room) &&
+        ['ready', 'rooms-full', 'storage-full'].includes(r.state)),
+    }[m.type];
+    requireThat(valid(), 'schema');
+    return m;
+  }
+
+  const sealAll = (set) => [{ code: set.code }, ...set.previous].map(({ code }) => ({ code, sealed: true }));
+  /** The root's answer to a hello. `set` is null before the first one; `newCode` stands for the random code. */
+  function runHello({ set, clean, now, newCode, message }) {
+    const m = parseVault(utf8(message));
+    requireThat(m.type === 'hello', 'schema');
+    requireThat(m.at === null || m.at <= now + SKEW, 'future');
+    const joined = m.code === null ? [] : [{ code: m.code, sealed: false }];
+    const keep = (reply) => ({ accepted: true, set, reply });
+    const change = (next) => ({ accepted: true, set: next, reply: true });
+    if (!set) {
+      const adopt = m.code !== null && m.at === null && clean;
+      const at = m.at === null ? now : Math.max(now, m.at + 1);
+      return change({ at, code: adopt ? m.code : newCode, previous: adopt ? [] : joined });
+    }
+    const known = [set.code, ...set.previous.map((p) => p.code)].includes(m.code);
+    if (m.at !== null && m.at > set.at) {
+      return change({ at: Math.max(now, m.at + 1), code: newCode, previous: [...(known ? [] : joined), ...sealAll(set)].slice(0, 32) });
+    }
+    if (m.code === set.code) return keep(m.at !== set.at);
+    if (m.code === null || known || set.previous.length >= 16) return keep(true);
+    return change({ at: Math.max(now, set.at + 1), code: set.code, previous: [...joined, ...set.previous] });
+  }
+  /** The set after a device was removed. */
+  const runRemove = ({ set, now, newCode }) => ({ accepted: true,
+    set: set && { at: Math.max(now, set.at + 1), code: newCode, previous: sealAll(set).slice(0, 32) } });
+  /** Whether a device takes a `codes` message. `held` is the last set it took. */
+  function runCodes({ root, peer, held, now, message }) {
+    const m = parseVault(utf8(message));
+    requireThat(m.type === 'codes', 'schema');
+    requireThat(root !== null && peer === root, 'not-root');
+    requireThat(m.at <= now + SKEW, 'future');
+    requireThat(held?.root !== root || m.at > held.at, 'stale');
+    return { accepted: true, at: m.at, code: m.code, previous: m.previous.map(({ code, sealed }) => ({ code, sealed })) };
+  }
+
+  function vaultVectors() {
+    const rows = [];
+    const run = { parse: (x) => ({ accepted: true, type: parseVault(utf8(x.message.padEnd(x.padTo ?? 0))).type }),
+      hello: runHello, remove: runRemove, codes: runCodes };
+    const add = (kind, id, input, want) => {
+      const expected = actualResult(() => run[kind](input));
+      if (typeof want === 'string') assert.equal(expected.accepted ? 'ok' : expected.reason, want, id);
+      else assert.deepEqual(expected, { accepted: true, ...want }, id);
+      rows.push({ id, kind, input, expected });
+    };
+    // Dummy codes: one or two repeated characters, never used by anyone.
+    const dummy = (n) => 'tcv1-' + 'abcdefghijklmnopqrstuvwxyz234567'[n % 32].repeat(25) + 'aeimquy4'[Math.floor(n / 32)];
+    const [M, N, X, Y] = [0, 1, 2, 3].map(dummy);
+    const many = (count, from = 4) => Array.from({ length: count }, (_, i) => ({ code: dummy(from + i), sealed: true }));
+    const room = (n) => 'tce-' + n.toString(16).padStart(24, '0'), slot = (n) => n.toString(16).padStart(32, '0');
+    const upTo = (count, make) => Array.from({ length: count }, (_, i) => make(i));
+    const msg = (type, fields) => canonical({ t: 'mist-vault', v: 1, type, ...fields });
+    const parse = (id, message, want = 'ok', fields = {}) => add('parse', id, { message, ...fields }, want);
+    const none = { at: null, code: null }, head = 'a'.repeat(64);
+
+    parse('hello-without-code', msg('hello', none));
+    parse('hello-own-code', msg('hello', { at: null, code: X }));
+    parse('hello-received-code', msg('hello', { at: T0, code: M }));
+    parse('hello-time-without-code', msg('hello', { at: T0, code: null }), 'schema');
+    parse('hello-negative-time', msg('hello', { at: -1, code: M }), 'schema');
+    parse('hello-without-at', canonical({ t: 'mist-vault', v: 1, type: 'hello', code: M }), 'schema');
+    parse('code-uppercase', msg('hello', { at: null, code: M.toUpperCase() }), 'schema');
+    parse('code-grouped', msg('hello', { at: null, code: 'tcv1-aaaa-' + 'a'.repeat(22) }), 'schema');
+    parse('code-short', msg('hello', { at: null, code: M.slice(0, -1) }), 'schema');
+    parse('code-long', msg('hello', { at: null, code: M + 'a' }), 'schema');
+    parse('code-unused-bits', msg('hello', { at: null, code: M.slice(0, -1) + 'b' }), 'schema');
+    parse('code-newline', msg('hello', { at: null, code: M + '\n' }), 'schema');
+    parse('codes', msg('codes', { at: T0, code: M, previous: [{ code: N, sealed: true }, { code: X, sealed: false }] }));
+    parse('codes-first', msg('codes', { at: T0, code: M, previous: [] }));
+    parse('codes-previous-32', msg('codes', { at: T0, code: M, previous: many(32) }));
+    parse('codes-previous-33', msg('codes', { at: T0, code: M, previous: many(33) }), 'schema');
+    parse('codes-current-in-previous', msg('codes', { at: T0, code: M, previous: [{ code: M, sealed: true }] }), 'schema');
+    parse('codes-repeated-previous', msg('codes', { at: T0, code: M, previous: [{ code: N, sealed: true }, { code: N, sealed: false }] }), 'schema');
+    parse('codes-previous-as-text', msg('codes', { at: T0, code: M, previous: [N] }), 'schema');
+    parse('codes-without-sealed', msg('codes', { at: T0, code: M, previous: [{ code: N }] }), 'schema');
+    parse('codes-without-code', msg('codes', { at: T0, code: null, previous: [] }), 'schema');
+    parse('codes-without-time', msg('codes', { at: null, code: M, previous: [] }), 'schema');
+    parse('check', msg('check', { room: room(1), slots: [slot(1), slot(2)] }));
+    parse('check-64', msg('check', { room: room(1), slots: upTo(64, slot) }));
+    parse('check-65', msg('check', { room: room(1), slots: upTo(65, slot) }), 'schema');
+    parse('check-nothing', msg('check', { room: room(1), slots: [] }), 'schema');
+    parse('check-repeated-slot', msg('check', { room: room(1), slots: [slot(1), slot(1)] }), 'schema');
+    parse('check-short-slot', msg('check', { room: room(1), slots: [slot(1).slice(1)] }), 'schema');
+    parse('check-other-room-name', msg('check', { room: 'my-escrow-room', slots: [slot(1)] }), 'schema');
+    parse('moved', msg('moved', { room: room(1), slots: [slot(1)] }));
+    parse('heads', msg('heads', { room: room(1), heads: [{ slot: slot(1), head }, { slot: slot(2), head: null }] }));
+    parse('heads-64', msg('heads', { room: room(1), heads: upTo(64, (n) => ({ slot: slot(n), head })) }));
+    parse('heads-repeated-slot', msg('heads', { room: room(1), heads: [{ slot: slot(1), head }, { slot: slot(1), head: null }] }), 'schema');
+    parse('heads-uppercase', msg('heads', { room: room(1), heads: [{ slot: slot(1), head: head.toUpperCase() }] }), 'schema');
+    parse('heads-without-head', msg('heads', { room: room(1), heads: [{ slot: slot(1) }] }), 'schema');
+    parse('host', msg('host', { rooms: [room(1), room(2)] }));
+    parse('host-64', msg('host', { rooms: upTo(64, room) }));
+    parse('host-65', msg('host', { rooms: upTo(65, room) }), 'schema');
+    parse('host-other-room-name', msg('host', { rooms: ['general'] }), 'schema');
+    parse('host-uppercase-room', msg('host', { rooms: [room(10).toUpperCase().replace('TCE', 'tce')] }), 'schema');
+    parse('hosted', msg('hosted', { rooms: ['ready', 'rooms-full', 'storage-full'].map((state, i) => ({ room: room(i), state })) }));
+    parse('hosted-unknown-state', msg('hosted', { rooms: [{ room: room(1), state: 'full' }] }), 'schema');
+    parse('hosted-as-text', msg('hosted', { rooms: [room(1)] }), 'schema');
+    parse('other-tag', msg('hello', { ...none, t: 'mist-auth' }), 'schema');
+    parse('unknown-version', msg('hello', { ...none, v: 2 }), 'schema');
+    parse('unknown-type', msg('delete', none), 'schema');
+    parse('inherited-name-as-type', msg('constructor', none), 'schema');
+    parse('unknown-field', msg('hello', { ...none, note: 'x' }), 'schema');
+    parse('duplicate-key', msg('hello', none).replace('{', '{"v":1,'), 'duplicate-key');
+    parse('not-an-object', '[]', 'schema');
+    parse('message-16-kib', msg('hello', none), 'ok', { padTo: 16 * 1024 });
+    parse('message-over-16-kib', msg('hello', none), 'size', { padTo: 16 * 1024 + 1 });
+
+    const now = T0 + DAY, set = { at: T0, code: M, previous: [{ code: N, sealed: true }] };
+    const hello = (id, held, at, code, want, extra = {}) => add('hello', id,
+      { set: held, clean: true, now, newCode: Y, message: msg('hello', { at, code }), ...extra }, want);
+    const unchanged = (held, reply = true) => ({ set: held, reply });
+    const changed = (at, code, previous) => ({ set: { at, code, previous }, reply: true });
+    const joined = (code) => ({ code, sealed: false }), sealed = (code) => ({ code, sealed: true });
+    hello('first-device', null, null, null, changed(now, Y, []));
+    hello('adopt-the-device-code', null, null, X, changed(now, X, []));
+    hello('do-not-adopt-after-a-removal', null, null, X, changed(now, Y, [joined(X)]), { clean: false });
+    hello('code-of-an-earlier-root', null, T0, X, changed(now, Y, [joined(X)]));
+    hello('code-of-an-earlier-root-with-a-later-clock', null, now + 1, X, changed(now + 2, Y, [joined(X)]));
+    hello('new-device', set, null, null, unchanged(set));
+    hello('up-to-date', set, T0, M, unchanged(set, false));
+    hello('same-code-entered-by-hand', set, null, M, unchanged(set));
+    hello('same-code-older-set', set, T0 - 1, M, unchanged(set));
+    hello('previous-code', set, T0 - 1, N, unchanged(set));
+    hello('other-code-of-a-device', set, null, X, changed(now, M, [joined(X), sealed(N)]));
+    hello('time-always-increases', { ...set, at: now + 1000 }, null, X, changed(now + 1001, M, [joined(X), sealed(N)]));
+    const fifteen = { ...set, previous: many(15) }, sixteen = { ...set, previous: many(16) };
+    hello('sixteenth-previous-code', fifteen, null, X, changed(now, M, [joined(X), ...many(15)]));
+    hello('too-many-previous-codes', sixteen, null, X, unchanged(sixteen));
+    hello('root-was-rolled-back', set, T0 + 1, X, changed(now, Y, [joined(X), sealed(M), sealed(N)]));
+    hello('root-was-rolled-back-same-code', set, T0 + 1, M, changed(now, Y, [sealed(M), sealed(N)]));
+    hello('rolled-back-root-seals-joined-codes', { ...set, previous: [joined(N)] }, now + 1, N, changed(now + 2, Y, [sealed(M), sealed(N)]));
+    hello('time-at-the-limit', set, now + SKEW, X, changed(now + SKEW + 1, Y, [joined(X), sealed(M), sealed(N)]));
+    hello('time-in-the-future', set, now + SKEW + 1, X, 'future');
+    hello('hello-expected', set, null, null, 'schema', { message: msg('codes', { at: T0, code: M, previous: [] }) });
+
+    const remove = (id, held, want) => add('remove', id, { set: held, now, newCode: Y }, { set: want });
+    remove('nothing-was-distributed', null, null);
+    remove('new-code', set, { at: now, code: Y, previous: [sealed(M), sealed(N)] });
+    remove('seal-joined-codes', { ...set, previous: [joined(X), sealed(N)] }, { at: now, code: Y, previous: [sealed(M), sealed(X), sealed(N)] });
+    remove('later-than-the-old-set', { ...set, at: now }, { at: now + 1, code: Y, previous: [sealed(M), sealed(N)] });
+    remove('drop-the-oldest-of-33', { ...set, previous: many(32) }, { at: now, code: Y, previous: [sealed(M), ...many(31)] });
+
+    const codes = (id, want, fields = {}, body = {}) => add('codes', id, { root: alice.did, peer: alice.did, held: { root: alice.did, at: T0 }, now,
+      message: msg('codes', { at: now, code: Y, previous: [sealed(M)], ...body }), ...fields }, want);
+    const taken = { at: now, code: Y, previous: [sealed(M)] };
+    codes('take-newer', taken);
+    codes('take-first', taken, { held: null });
+    codes('take-from-a-new-root', { ...taken, at: T0 - 1 }, { root: aliceNext.did, peer: aliceNext.did }, { at: T0 - 1 });
+    codes('not-my-root', 'not-root', { peer: bob.did });
+    codes('no-root-yet', 'not-root', { root: null, held: null });
+    codes('same-set-again', 'stale', {}, { at: T0 });
+    codes('older-set', 'stale', {}, { at: T0 - 1 });
+    codes('codes-time-at-the-limit', { ...taken, at: now + SKEW }, {}, { at: now + SKEW });
+    codes('codes-time-in-the-future', 'future', {}, { at: now + SKEW + 1 });
+    codes('codes-expected', 'schema', { message: msg('hello', none) });
+    codes('shape-before-sender', 'schema', { peer: bob.did }, { code: null });
+    check(rows, (c) => run[c.kind](c.input));
+    return { spec: 'mist-vault v1 (draft)', status: 'draft', note: NOTE + ' Vault codes are repeated characters and open nobody\'s vault.', keys, cases: rows };
+  }
+
   return {
     files: { 'auth-session-v1.json': sessionVectors(), 'auth-grant-v1.json': grantVectors(), 'auth-state-v1.json': stateVectors(),
-      'auth-pairing-v2.json': pairingVectors(), 'auth-message-v1.json': messageVectors() },
+      'auth-pairing-v2.json': pairingVectors(), 'auth-message-v1.json': messageVectors(),
+      'auth-vault-v1.json': vaultVectors() },
     grants: { parseGrant, verifyGrant, grant, state, people },
   };
 }
