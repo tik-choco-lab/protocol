@@ -521,11 +521,11 @@
       "app": "tc-home",
       "path": "docs/data-contracts/docs/keys/tc-home.md",
       "title": "tc-home の localStorage キー",
-      "summary": "tc-home はタスク指定外だったが、tik-choco/ 配下に存在し mistlib を使っているため 参考情報として記載する(未確定、要フォローアップ調査)。",
+      "summary": "mistlib 使用: あり(@tik-choco/mistseed 経由。tc-home/src/utils/mist.ts が configureNode({ app: 'tc-home' }) を呼び、ページで1つの共有ノードを使う)。用途は、 サイト一覧と設定の端末間同期(P2Pルーム)と、背景画像の保存(storage_add/storage_get)。",
       "keys": [
         {
           "key": "tc-home-sites",
-          "schema": "サイト一覧(未詳細調査)",
+          "schema": "Site[]({ id: string; url: string; title: string; hostname: string; addedAt: number }。配列順がタイルの並び順)",
           "writers": [
             "tc-home"
           ],
@@ -536,20 +536,8 @@
           "crossApp": false
         },
         {
-          "key": "tc-home-device-id",
-          "schema": "string",
-          "writers": [
-            "tc-home"
-          ],
-          "readers": [
-            "tc-home"
-          ],
-          "source": "tc-home/src/utils/device.ts:1",
-          "crossApp": false
-        },
-        {
           "key": "tc-home-settings",
-          "schema": "アプリ設定(未詳細調査)",
+          "schema": "Settings({ theme: 'light' | 'dark' | 'auto'; backgroundUrl: string; tileStyle: 'standard' | 'frosted'; accentColor: string })",
           "writers": [
             "tc-home"
           ],
@@ -557,6 +545,54 @@
             "tc-home"
           ],
           "source": "tc-home/src/hooks/useSettings.ts:10",
+          "crossApp": false
+        },
+        {
+          "key": "tc-home-icon-discovery",
+          "schema": "Record<string, { icon: string | null; at: number }>(サイトURL→アイコン探索結果のキャッシュ、TTL付き、上限200件)",
+          "writers": [
+            "tc-home"
+          ],
+          "readers": [
+            "tc-home"
+          ],
+          "source": "tc-home/src/utils/iconDiscovery.ts:6",
+          "crossApp": false
+        },
+        {
+          "key": "tc-home-onboarding-done",
+          "schema": "\"1\"(初回オンボーディング完了フラグ)",
+          "writers": [
+            "tc-home"
+          ],
+          "readers": [
+            "tc-home"
+          ],
+          "source": "tc-home/src/lib/onboarding.ts:5",
+          "crossApp": false
+        },
+        {
+          "key": "tc-home-onboarding-pending",
+          "schema": "\"1\"(初回オンボーディング表示中フラグ。完了時に削除)",
+          "writers": [
+            "tc-home"
+          ],
+          "readers": [
+            "tc-home"
+          ],
+          "source": "tc-home/src/lib/onboarding.ts:9",
+          "crossApp": false
+        },
+        {
+          "key": "tc-home-device-id(廃止)",
+          "schema": "string(旧ノードID。下記特記事項参照)",
+          "writers": [
+            "tc-home"
+          ],
+          "readers": [
+            "tc-home"
+          ],
+          "source": "mistseed への移行で削除した tc-home/src/utils/device.ts",
           "crossApp": false
         }
       ]

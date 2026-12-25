@@ -78,9 +78,6 @@ const APPS = [
   //                 silently revert that, so it stays opt-out until safeSetItem
   //                 either lands in the reference or is dropped here.
   { name: 'tc-presenter', dir: 'src/lib', lang: 'ts', sharedBus: true, appManifest: false, llmConfig: false, mistSignaling: true },
-  // tc-home takes no other contract module — it only needs the shared signaling
-  // namespace so its node lands in the same one as its siblings.
-  { name: 'tc-home', dir: 'src/lib', lang: 'ts', sharedBus: false, appManifest: false, llmConfig: false, mistSignaling: true },
 ];
 const APP_BY_NAME = new Map(APPS.map((a) => [a.name, a]));
 

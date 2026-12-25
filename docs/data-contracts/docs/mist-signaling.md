@@ -50,9 +50,13 @@ mistlib には既定値 `inviteSalt = "nostr-sig-test-local-salt"` / `inviteCode
 
 ## 適用範囲
 
-- **ブラウザアプリ12本**(下記「参加アプリ」参照): [reference/mistSignaling.ts](../reference/mistSignaling.ts)
+- **ブラウザアプリ11本**(下記「参加アプリ」参照): [reference/mistSignaling.ts](../reference/mistSignaling.ts)
   / [reference/mistSignaling.js](../reference/mistSignaling.js) を vendor コピーし、
   `mistSignalingConfig()` の戻り値をそのまま `new MistNode(id, config)` に渡す。
+- **tc-home**: `@tik-choco/mistseed` の共有ノードを使う。mistseed が同じ `inviteSalt`/
+  `inviteCode` を内蔵しているため、vendor コピーは持たず、配布対象にも含めない。
+  mistseed の `signaling.mode` は `"nostr_auto"`(ローカルのリレーを先に試す)で、参照実装の
+  `"nostr"` とは違うが、同じリレー上で互いに発見できる。
 - **mistl**(OS常駐ネイティブデーモン): localStorage を持たないため本契約の vendor 配布の
   対象ではないが、Rust 側の `MistNode` 構築コードに同じ `inviteSalt`/`inviteCode` を
   ハードコードして設定する。llm-config.md の「関連実装: mistl」節と同様の関係。
@@ -89,7 +93,6 @@ vendor された `mistSignaling.ts` を参照する形に変更)。
 - tc-mistllm
 - tc-books
 - tc-lingo
-- tc-home
 - tc-presenter
 - tc-vrsns2
 
@@ -151,5 +154,6 @@ keys カタログの更新は不要。
 
 [llm-config.md](llm-config.md)/[app-manifest.md](app-manifest.md) と同じ方針。`inviteSalt`/
 `inviteCode` の値そのものを変更する場合はファミリー全体の名前空間移行を意味するため、
-`docs/mist-signaling.md` の「確定値」節を更新のうえ、全参加アプリへの反映を協調して行うこと
+`docs/mist-signaling.md` の「確定値」節を更新のうえ、全参加アプリと、同じ値を別に持つ実装
+(mistseed、mistl など「適用範囲」に挙げたもの)への反映を協調して行うこと
 (片方だけ更新すると即座に相互に発見できなくなる)。
