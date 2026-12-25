@@ -248,6 +248,13 @@ export function authVectors(h) {
     tunnel: { act: ['connect', 'stdio'], rel: any, max: DAY }, 'file-sign': { act: ['sign'], rel: own1, max: 14 * DAY },
     agreement: { act: ['accept'], rel: own1, max: DAY },
   };
+  // Issuer-side rules: verifiers must not refuse a grant for its default lifetime.
+  const DEFAULT_MS = { chat: 14 * DAY, profile: 14 * DAY, ai: 7 * DAY, escrow: 7 * DAY, tunnel: DAY, 'file-sign': 7 * DAY, agreement: DAY };
+  const BROWSER_DEFAULT = ['chat', 'profile', 'ai', 'escrow'];
+  const purposeTable = () => Object.fromEntries(Object.entries(PURPOSES).map(([use, { act, rel, max }]) => {
+    assert.ok(DEFAULT_MS[use] <= max, use);
+    return [use, { act, rel, maxMs: max, defaultMs: DEFAULT_MS[use], browserDefault: BROWSER_DEFAULT.includes(use) }];
+  }));
   const FRESH = ['tunnel', 'agreement'], HEAVY = [...FRESH, 'file-sign'], OFFLINE = ['file-sign', 'agreement'];
   const LIMITS = ['max_requests', 'max_output_chars', 'max_stored_bytes'];
 
@@ -485,7 +492,7 @@ export function authVectors(h) {
     add('agreement-device-listed-later', phone(agree), { ...later, states: [canonical(state(alice)), canonical(relisted)] }, 'device-unlisted');
     add('file-sign-grant-for-agreement', phone(sign), agreeCtx, 'purpose');
     check(rows, (c) => verifyGrant(utf8(c.input), c.context));
-    return { spec: 'mist-grant v1 (draft)', status: 'draft', note: NOTE, keys,
+    return { spec: 'mist-grant v1 (draft)', status: 'draft', note: NOTE, keys, purposes: purposeTable(),
       signing: { input: phone(), signingString: grantSigning(phone()), signature: phone().sig }, cases: rows };
   }
 

@@ -93,6 +93,32 @@ func TestCanonicalVectors(t *testing.T) {
 	}
 }
 
+func TestGrantPurposeTable(t *testing.T) {
+	path := filepath.Join("..", "..", "docs", "data-contracts", "test-vectors", "auth-grant-v1.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := decode[struct {
+		Purposes map[string]struct {
+			Act, Rel         []string
+			MaxMs, DefaultMs int64
+		}
+	}](t, raw).Purposes
+	if len(table) != len(purposes) {
+		t.Fatalf("got %d purposes, want %d", len(table), len(purposes))
+	}
+	for name, want := range purposes {
+		got := table[name]
+		if !slices.Equal(got.Act, want.actions) || slices.Contains(got.Rel, "guest") != want.guest || got.MaxMs != want.lifetime {
+			t.Errorf("%s: vectors %+v do not match %+v", name, got, want)
+		}
+		if got.DefaultMs <= 0 || got.DefaultMs > got.MaxMs {
+			t.Errorf("%s: default lifetime %d exceeds the limit %d", name, got.DefaultMs, got.MaxMs)
+		}
+	}
+}
+
 func TestGrantVectors(t *testing.T) {
 	suite := loadVectors(t, "auth-grant-v1")
 	t.Run("signing", func(t *testing.T) { checkSigning(t, suite, "iss", grantPrefix) })
