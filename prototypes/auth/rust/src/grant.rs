@@ -105,6 +105,7 @@ fn policy(purpose: &str) -> Result<(&'static [&'static str], bool, i64)> {
         "profile" => (&["publish"], false, 14),
         "ai" => (&["infer"], true, 14),
         "escrow" => (&["read", "write"], true, 14),
+        "sync" => (&["exchange"], false, 14),
         "tunnel" => (&["connect", "stdio"], true, 1),
         "file-sign" => (&["sign"], false, 14),
         "agreement" => (&["accept"], false, 1),

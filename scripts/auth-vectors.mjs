@@ -245,12 +245,13 @@ export function authVectors(h) {
   const PURPOSES = {
     chat: { act: ['post'], rel: own1, max: 14 * DAY }, profile: { act: ['publish'], rel: own1, max: 14 * DAY },
     ai: { act: ['infer'], rel: any, max: 14 * DAY }, escrow: { act: ['read', 'write'], rel: any, max: 14 * DAY },
+    sync: { act: ['exchange'], rel: own1, max: 14 * DAY },
     tunnel: { act: ['connect', 'stdio'], rel: any, max: DAY }, 'file-sign': { act: ['sign'], rel: own1, max: 14 * DAY },
     agreement: { act: ['accept'], rel: own1, max: DAY },
   };
   // Issuer-side rules: verifiers must not refuse a grant for its default lifetime.
-  const DEFAULT_MS = { chat: 14 * DAY, profile: 14 * DAY, ai: 7 * DAY, escrow: 7 * DAY, tunnel: DAY, 'file-sign': 7 * DAY, agreement: DAY };
-  const BROWSER_DEFAULT = ['chat', 'profile', 'ai', 'escrow'];
+  const DEFAULT_MS = { chat: 14 * DAY, profile: 14 * DAY, ai: 7 * DAY, escrow: 7 * DAY, sync: 7 * DAY, tunnel: DAY, 'file-sign': 7 * DAY, agreement: DAY };
+  const BROWSER_DEFAULT = ['chat', 'profile', 'ai', 'escrow', 'sync'];
   const purposeTable = () => Object.fromEntries(Object.entries(PURPOSES).map(([use, { act, rel, max }]) => {
     assert.ok(DEFAULT_MS[use] <= max, use);
     return [use, { act, rel, maxMs: max, defaultMs: DEFAULT_MS[use], browserDefault: BROWSER_DEFAULT.includes(use) }];
@@ -491,6 +492,18 @@ export function authVectors(h) {
     const relisted = chain(state(alice), alice, { ts: T0 + 2 * HOUR, devices: devices([alicePhone, 'browser']) });
     add('agreement-device-listed-later', phone(agree), { ...later, states: [canonical(state(alice)), canonical(relisted)] }, 'device-unlisted');
     add('file-sign-grant-for-agreement', phone(sign), agreeCtx, 'purpose');
+
+    const sync = { use: 'sync', act: ['exchange'], res: 'tc-example' };
+    const syncCtx = { use: 'sync', act: 'exchange', res: 'tc-example' };
+    add('sync-own-device', phone(sync), syncCtx, 'ok');
+    add('sync-every-app', phone({ ...sync, res: '*' }), syncCtx, 'ok');
+    add('sync-other-app', phone(sync), { ...syncCtx, res: 'tc-other' }, 'resource');
+    add('sync-for-guest', grant(alice, bob, { ...sync, rel: 'guest' }), { ...syncCtx, holder: bob.did }, 'rel');
+    add('sync-over-14-days', phone({ ...sync, exp: T0 + 14 * DAY + 1 }), syncCtx, 'lifetime');
+    add('sync-revoked-device', phone(sync), { ...syncCtx, states: [revoke({ devices: gone([alicePhone, T0]) })] }, 'revoked');
+    add('escrow-grant-for-sync', phone({ ...esc, rel: 'device', res: '*' }), syncCtx, 'purpose');
+    add('chat-grant-for-sync', phone(), syncCtx, 'purpose');
+    add('delegation-v1-for-sync', delegation, syncCtx, 'schema');
     check(rows, (c) => verifyGrant(utf8(c.input), c.context));
     return { spec: 'mist-grant v1 (draft)', status: 'draft', note: NOTE, keys, purposes: purposeTable(),
       signing: { input: phone(), signingString: grantSigning(phone()), signature: phone().sig }, cases: rows };
@@ -557,7 +570,7 @@ export function authVectors(h) {
   }
 
   // The wire below was taken over from mistl's src/net/session; docs/plans/auth/session.md is normative.
-  const SESSION_PURPOSES = ['tunnel', 'ai', 'escrow', 'capability', 'chat', 'profile'];
+  const SESSION_PURPOSES = ['tunnel', 'ai', 'escrow', 'capability', 'chat', 'profile', 'sync'];
   const MAGIC = Buffer.from('006d7301', 'hex');
   const [INIT, RESPONSE, FINISH, ACCEPT, DATA, RESET] = [1, 2, 3, 4, 5, 6];
   const CHUNK = 32 * 1024, WINDOW = 2048;
@@ -756,9 +769,9 @@ export function authVectors(h) {
     add('other-purpose-initiator', aliceSide([p.response], { purpose: 'tunnel' }), ['handshake']);
     const asTunnel = frame(INIT, sid, Buffer.from([6]), utf8('tunnel'), p.init.subarray(21 + 3));
     add('other-purpose-responder', bobSide([asTunnel, p.finish()]), ['reply', 'handshake']);
-    // chat and profile: each works on its own and never stands in for another purpose.
+    // chat, profile and sync: each works on its own and never stands in for another purpose.
     const relabel = (f, from, to) => frame(INIT, sid, Buffer.from([to.length]), utf8(to), f.subarray(21 + 1 + from.length));
-    for (const [purpose, wrong] of [['chat', ['profile', 'ai']], ['profile', ['chat', 'capability']]]) {
+    for (const [purpose, wrong] of [['chat', ['profile', 'ai']], ['profile', ['chat', 'capability']], ['sync', ['chat', 'escrow']]]) {
       const q = pair({ purpose });
       add(`${purpose}-responder`, bobSide([q.init, q.finish(), q.fromAlice(1, whole('こんにちは'))]), [...ok, 'message']);
       add(`${purpose}-initiator`, aliceSide([q.response, q.accept(), q.fromBob(1, whole('pong'))], { purpose }), [...ok, 'message']);
@@ -850,6 +863,7 @@ export function authVectors(h) {
     };
     pro('prologue', {});
     pro('prologue-utf8', { purpose: 'escrow', room: '部屋😀' });
+    pro('prologue-sync', { purpose: 'sync' });
     pro('prologue-512-bytes', { room: 'a'.repeat(512) });
     pro('prologue-513-bytes', { room: 'a'.repeat(513) }, 'field');
     pro('prologue-empty-room', { room: '' }, 'field');

@@ -12,6 +12,7 @@ const purposes = {
   profile: { actions: ['publish'], guest: false, lifetime: 14 * day },
   ai: { actions: ['infer'], guest: true, lifetime: 14 * day },
   escrow: { actions: ['read', 'write'], guest: true, lifetime: 14 * day },
+  sync: { actions: ['exchange'], guest: false, lifetime: 14 * day },
   tunnel: { actions: ['connect', 'stdio'], guest: true, lifetime: day },
   'file-sign': { actions: ['sign'], guest: false, lifetime: 14 * day },
   agreement: { actions: ['accept'], guest: false, lifetime: day },

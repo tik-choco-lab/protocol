@@ -80,6 +80,17 @@
       "defaultMs": 604800000,
       "browserDefault": true
     },
+    "sync": {
+      "act": [
+        "exchange"
+      ],
+      "rel": [
+        "device"
+      ],
+      "maxMs": 1209600000,
+      "defaultMs": 604800000,
+      "browserDefault": true
+    },
     "tunnel": {
       "act": [
         "connect",
@@ -2305,6 +2316,196 @@
       "expected": {
         "accepted": false,
         "reason": "purpose"
+      }
+    },
+    {
+      "id": "sync-own-device",
+      "input": "{\"act\":[\"exchange\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"tc-example\",\"sig\":\"td4ZDv6PxPhysOMDzdQUtaZVHqmhnD5O3CobhtxzExoUVtltjYI5aSvbn8L-ykBkQI2GP3VnKWDJbEdP4SmWDQ\",\"t\":\"mist-grant\",\"use\":\"sync\",\"v\":1}",
+      "context": {
+        "at": 1799542800000,
+        "now": 1799542800000,
+        "timeProven": false,
+        "holder": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "verifier": "did:key:z6MkmtWtY63GQVBrpMyRJWEzsnxfsGkemu6CtMDwGTv4RYj2",
+        "use": "sync",
+        "act": "exchange",
+        "res": "tc-example",
+        "trustedRoots": [],
+        "states": []
+      },
+      "expected": {
+        "accepted": true,
+        "identity": {
+          "holder": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+          "person": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX",
+          "authority": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX"
+        }
+      }
+    },
+    {
+      "id": "sync-every-app",
+      "input": "{\"act\":[\"exchange\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"--GXj_OXANiisan1Bd9RVQq8LfXZu3pvNAib5YLFdJ-UswfujC1VqEkeP-rDQDjUhOuJhTc5Qgdz6cXKYuUSAw\",\"t\":\"mist-grant\",\"use\":\"sync\",\"v\":1}",
+      "context": {
+        "at": 1799542800000,
+        "now": 1799542800000,
+        "timeProven": false,
+        "holder": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "verifier": "did:key:z6MkmtWtY63GQVBrpMyRJWEzsnxfsGkemu6CtMDwGTv4RYj2",
+        "use": "sync",
+        "act": "exchange",
+        "res": "tc-example",
+        "trustedRoots": [],
+        "states": []
+      },
+      "expected": {
+        "accepted": true,
+        "identity": {
+          "holder": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+          "person": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX",
+          "authority": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX"
+        }
+      }
+    },
+    {
+      "id": "sync-other-app",
+      "input": "{\"act\":[\"exchange\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"tc-example\",\"sig\":\"td4ZDv6PxPhysOMDzdQUtaZVHqmhnD5O3CobhtxzExoUVtltjYI5aSvbn8L-ykBkQI2GP3VnKWDJbEdP4SmWDQ\",\"t\":\"mist-grant\",\"use\":\"sync\",\"v\":1}",
+      "context": {
+        "at": 1799542800000,
+        "now": 1799542800000,
+        "timeProven": false,
+        "holder": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "verifier": "did:key:z6MkmtWtY63GQVBrpMyRJWEzsnxfsGkemu6CtMDwGTv4RYj2",
+        "use": "sync",
+        "act": "exchange",
+        "res": "tc-other",
+        "trustedRoots": [],
+        "states": []
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "resource"
+      }
+    },
+    {
+      "id": "sync-for-guest",
+      "input": "{\"act\":[\"exchange\"],\"aud\":\"did:key:z6MkvRXNYcE7MMduynWTgeKbDaT1iijDSC8pZqXZc8rHPrf2\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"guest\",\"res\":\"tc-example\",\"sig\":\"PbWO-M1Ot_NjnFj6yoRajMCO60lT3VYBa_ahPibiv70BxlNY7OmJBKJaUAF_wXVnSNp3jhZNPCMGQSU6WsanCQ\",\"t\":\"mist-grant\",\"use\":\"sync\",\"v\":1}",
+      "context": {
+        "at": 1799542800000,
+        "now": 1799542800000,
+        "timeProven": false,
+        "holder": "did:key:z6MkvRXNYcE7MMduynWTgeKbDaT1iijDSC8pZqXZc8rHPrf2",
+        "verifier": "did:key:z6MkmtWtY63GQVBrpMyRJWEzsnxfsGkemu6CtMDwGTv4RYj2",
+        "use": "sync",
+        "act": "exchange",
+        "res": "tc-example",
+        "trustedRoots": [],
+        "states": []
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "rel"
+      }
+    },
+    {
+      "id": "sync-over-14-days",
+      "input": "{\"act\":[\"exchange\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800748800001,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"tc-example\",\"sig\":\"L4xbQn-LhFgsJ3NleJpOxW2n6ZxQ_YZB71CPQ-lh5AnEMFug04sL4pqNG73TTllLAp5AzbjaYtABJVdheYEHDQ\",\"t\":\"mist-grant\",\"use\":\"sync\",\"v\":1}",
+      "context": {
+        "at": 1799542800000,
+        "now": 1799542800000,
+        "timeProven": false,
+        "holder": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "verifier": "did:key:z6MkmtWtY63GQVBrpMyRJWEzsnxfsGkemu6CtMDwGTv4RYj2",
+        "use": "sync",
+        "act": "exchange",
+        "res": "tc-example",
+        "trustedRoots": [],
+        "states": []
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "lifetime"
+      }
+    },
+    {
+      "id": "sync-revoked-device",
+      "input": "{\"act\":[\"exchange\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"tc-example\",\"sig\":\"td4ZDv6PxPhysOMDzdQUtaZVHqmhnD5O3CobhtxzExoUVtltjYI5aSvbn8L-ykBkQI2GP3VnKWDJbEdP4SmWDQ\",\"t\":\"mist-grant\",\"use\":\"sync\",\"v\":1}",
+      "context": {
+        "at": 1799542800000,
+        "now": 1799542800000,
+        "timeProven": false,
+        "holder": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "verifier": "did:key:z6MkmtWtY63GQVBrpMyRJWEzsnxfsGkemu6CtMDwGTv4RYj2",
+        "use": "sync",
+        "act": "exchange",
+        "res": "tc-example",
+        "trustedRoots": [],
+        "states": [
+          "{\"devices\":[],\"next\":null,\"pred\":null,\"prev\":null,\"revoked\":{\"devices\":[{\"at\":1799539200000,\"did\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\"}],\"grants\":[]},\"root\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"seq\":1,\"sig\":\"u0sxJsGHMwM6T4VlGGrsI4Ddx8x2xJiCN2IfSwlTTQuHnqR8o58W58IAqTrqfPgTMpEkOlB-TKDpdI8HOeLvAA\",\"t\":\"mist-state\",\"ts\":1799539200000,\"v\":1}"
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "revoked"
+      }
+    },
+    {
+      "id": "escrow-grant-for-sync",
+      "input": "{\"act\":[\"read\",\"write\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"TwM1va-X_OaAV2NlW9eEGNwlFwS9zzUOMody4ttB450Rs8mINUN2z0_Q7aV2VsO3U9uJndaPsmBGSFmGr_-sDw\",\"t\":\"mist-grant\",\"use\":\"escrow\",\"v\":1}",
+      "context": {
+        "at": 1799542800000,
+        "now": 1799542800000,
+        "timeProven": false,
+        "holder": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "verifier": "did:key:z6MkmtWtY63GQVBrpMyRJWEzsnxfsGkemu6CtMDwGTv4RYj2",
+        "use": "sync",
+        "act": "exchange",
+        "res": "tc-example",
+        "trustedRoots": [],
+        "states": []
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "purpose"
+      }
+    },
+    {
+      "id": "chat-grant-for-sync",
+      "input": "{\"act\":[\"post\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1}",
+      "context": {
+        "at": 1799542800000,
+        "now": 1799542800000,
+        "timeProven": false,
+        "holder": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "verifier": "did:key:z6MkmtWtY63GQVBrpMyRJWEzsnxfsGkemu6CtMDwGTv4RYj2",
+        "use": "sync",
+        "act": "exchange",
+        "res": "tc-example",
+        "trustedRoots": [],
+        "states": []
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "purpose"
+      }
+    },
+    {
+      "id": "delegation-v1-for-sync",
+      "input": "{\"exp\":\"2027-03-11T00:00:00.000Z\",\"iat\":\"2027-01-10T00:00:00.000Z\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"root\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"sig\":\"vbCseEyfn605jc4bA0JacIpMJpvMEL1PmA8U5ZGwT8WbKx7aWHcGhBdMwtxrbrhqHFOZtmfD5mwUG5AlmpKsBg\",\"v\":1}",
+      "context": {
+        "at": 1799542800000,
+        "now": 1799542800000,
+        "timeProven": false,
+        "holder": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "verifier": "did:key:z6MkmtWtY63GQVBrpMyRJWEzsnxfsGkemu6CtMDwGTv4RYj2",
+        "use": "sync",
+        "act": "exchange",
+        "res": "tc-example",
+        "trustedRoots": [],
+        "states": []
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "schema"
       }
     }
   ]

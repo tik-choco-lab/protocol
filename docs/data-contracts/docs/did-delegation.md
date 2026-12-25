@@ -215,7 +215,7 @@ type PairError = {
 部屋とコードの導出は v1 と同じなので、旧版の mistl とのペアリングは時間切れになる。上に無いフィールドは無視するが、MAC の
 対象には含める。
 
-**用途**: ブラウザの既定の要求は `chat`、`profile`、`ai`、`escrow`。`tunnel`、`file-sign`、`agreement` は、利用者が
+**用途**: ブラウザの既定の要求は `chat`、`profile`、`ai`、`escrow`、`sync`。`tunnel`、`file-sign`、`agreement` は、利用者が
 選んだときだけ足す。mistl は求められた用途と `app` を画面に示し、利用者が認めたものだけを発行する。要求より少なくてよい。
 知らない用途は発行しない。1 つも発行しなければ `rejected` を返す。
 

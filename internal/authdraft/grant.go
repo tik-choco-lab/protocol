@@ -18,6 +18,7 @@ var purposes = map[string]purpose{
 	"profile":   {[]string{"publish"}, false, 14 * day},
 	"ai":        {[]string{"infer"}, true, 14 * day},
 	"escrow":    {[]string{"read", "write"}, true, 14 * day},
+	"sync":      {[]string{"exchange"}, false, 14 * day},
 	"tunnel":    {[]string{"connect", "stdio"}, true, day},
 	"file-sign": {[]string{"sign"}, false, 14 * day},
 	"agreement": {[]string{"accept"}, false, day},

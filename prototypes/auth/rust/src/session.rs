@@ -23,7 +23,15 @@ const CHUNK: usize = 32 * 1024;
 const MAX_PARTS: usize = 256;
 const HANDSHAKE_MS: u64 = 10_000;
 const SESSION_MS: u64 = 60 * 60 * 1000;
-const PURPOSES: [&str; 6] = ["tunnel", "ai", "escrow", "capability", "chat", "profile"];
+const PURPOSES: [&str; 7] = [
+    "tunnel",
+    "ai",
+    "escrow",
+    "capability",
+    "chat",
+    "profile",
+    "sync",
+];
 
 pub type Sid = [u8; 16];
 

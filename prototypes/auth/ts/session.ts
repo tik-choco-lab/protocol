@@ -28,7 +28,7 @@ export type SessionCase =
   | { kind: 'prologue'; input: Prologue }
   | { kind: 'preferred'; input: PreferredInput };
 
-const purposes = new Set(['tunnel', 'ai', 'escrow', 'capability', 'chat', 'profile']);
+const purposes = new Set(['tunnel', 'ai', 'escrow', 'capability', 'chat', 'profile', 'sync']);
 const magic = Buffer.of(0, 0x6d, 0x73, 1);
 const frame = { init: 1, response: 2, finish: 3, accept: 4, data: 5, reset: 6 } as const;
 type HandshakeReply = typeof frame.response | typeof frame.finish | typeof frame.accept;
