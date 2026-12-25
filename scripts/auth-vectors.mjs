@@ -1044,9 +1044,26 @@ export function authVectors(h) {
     return { accepted: true, want: want.sort(), sends };
   }
 
+  /** Records of the root that `peer` took over, sent without being asked. */
+  function runTakeover({ knownRoots, now, records, peer }) {
+    const store = newStore(knownRoots);
+    for (const record of records) merge(store, utf8(record), now);
+    const roots = [...store.roots.keys()].filter((root) => succession(store, root).successors.includes(peer));
+    return { accepted: true, sends: Object.fromEntries(roots.map((root) => [root, recordsToShare(store.roots.get(root))])) };
+  }
+  function parseReopen(raw) {
+    requireThat(raw.length <= 1024, 'size');
+    const m = strictParse(raw);
+    requireThat(object(m) && m.t === 'mist-reopen' && m.v === 1 && m.use === 'tunnel', 'schema');
+    const base = ['t', 'v', 'type', 'use'];
+    if (m.type === 'request' && exactKeys(m, base)) return { accepted: true, type: m.type };
+    requireThat(m.type === 'result' && exactKeys(m, [...base, 'state']) && ['pending', 'denied', 'unavailable'].includes(m.state), 'schema');
+    return { accepted: true, type: m.type, state: m.state };
+  }
+
   function messageVectors() {
     const rows = [];
-    const run = { parse: (x) => { const { type, list } = parseMessage(utf8(x.message.padEnd(x.padTo ?? 0))); return { accepted: true, type, count: list.length }; }, exchange: runExchange };
+    const run = { takeover: runTakeover, reopen: (x) => parseReopen(utf8(x.message.padEnd(x.padTo ?? 0))),  parse: (x) => { const { type, list } = parseMessage(utf8(x.message.padEnd(x.padTo ?? 0))); return { accepted: true, type, count: list.length }; }, exchange: runExchange };
     const add = (kind, id, input, want) => {
       const expected = actualResult(() => run[kind](input));
       if (typeof want === 'string') assert.equal(expected.accepted ? 'ok' : expected.reason, want, id);
@@ -1111,6 +1128,40 @@ export function authVectors(h) {
     ex('want-with-conflict', [s1, s2, s2b], msg('want', [alice.did]), { want: [], sends: sent(s2, s2b) });
     ex('want-with-forgotten-revocation', [s1, s2, s3], msg('want', [alice.did]), { want: [], sends: sent(s3, s2) });
     ex('repeated-want', [s1], msg('want', [alice.did, alice.did]), { want: [], sends: sent(s1) });
+
+    const take = (id, records, want, peer = aliceNext, known = [alice.did]) => add('takeover', id,
+      { knownRoots: known, now, records: records.map(canonical), peer: peer.did }, { sends: want });
+    const claim = (key, root) => state(key, { pred: { root: root.did, at: T0 } });
+    take('successor-gets-the-old-records', [s2, successor], sent(s2));
+    take('successor-gets-older-revocations', [s1, s2, s3, successor], sent(s3, s2));
+    take('successor-gets-both-sides-of-a-conflict', [s2, s2b, successor], sent(s2, s2b));
+    const branch = state(alice, { next: nextHash(stranger.did) }), twoClaims = [s1, branch, successor, claim(stranger, alice)];
+    take('one-of-two-successors', twoClaims, sent(s1, branch), stranger, [alice.did, aliceNext.did, stranger.did]);
+    take('committed-key-without-its-record', [s1], {});
+    take('successor-record-relayed-by-another', [s2, successor], {}, bob);
+    take('old-root-gets-nothing-this-way', [s2, successor], {}, alice);
+    take('claim-without-commitment', [b1, claim(aliceNext, bob)], {}, aliceNext, [bob.did, aliceNext.did]);
+    take('claim-by-another-key', [s1, claim(stranger, alice)], {}, stranger, [alice.did, stranger.did]);
+    take('old-root-unknown', [successor], {}, aliceNext, [aliceNext.did]);
+
+    const reopen = (id, fields, want = 'ok', extra = {}) => add('reopen', id,
+      { message: typeof fields === 'string' ? fields : canonical({ t: 'mist-reopen', v: 1, use: 'tunnel', ...fields }), ...extra }, want);
+    const ask = { type: 'request' };
+    reopen('reopen-request', ask);
+    for (const s of ['pending', 'denied', 'unavailable']) reopen(`reopen-${s}`, { type: 'result', state: s });
+    reopen('reopen-unknown-state', { type: 'result', state: 'approved' }, 'schema');
+    reopen('reopen-result-without-state', { type: 'result' }, 'schema');
+    reopen('reopen-request-with-state', { ...ask, state: 'pending' }, 'schema');
+    reopen('reopen-other-use', { ...ask, use: 'agreement' }, 'schema');
+    reopen('reopen-without-use', canonical({ t: 'mist-reopen', v: 1, type: 'request' }), 'schema');
+    reopen('reopen-request-names-a-device', { ...ask, did: alicePhone.did }, 'schema');
+    reopen('reopen-unknown-type', { type: 'approve' }, 'schema');
+    reopen('reopen-unknown-version', { ...ask, v: 2 }, 'schema');
+    reopen('reopen-other-tag', { ...ask, t: 'mist-auth' }, 'schema');
+    reopen('reopen-duplicate-key', canonical({ t: 'mist-reopen', v: 1, use: 'tunnel', ...ask }).replace('{', '{"v":1,'), 'duplicate-key');
+    reopen('reopen-not-an-object', '[]', 'schema');
+    reopen('reopen-1024-bytes', ask, 'ok', { padTo: 1024 });
+    reopen('reopen-over-1024-bytes', ask, 'size', { padTo: 1025 });
     check(rows, (c) => run[c.kind](c.input));
     return { spec: 'mist-auth v1 (draft)', status: 'draft', note: NOTE, keys, cases: rows };
   }

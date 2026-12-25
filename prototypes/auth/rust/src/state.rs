@@ -256,7 +256,11 @@ impl Store {
         self.0.get(did)
     }
 
-    fn successors<'a>(&'a self, did: &'a str) -> impl Iterator<Item = (&'a str, i64)> {
+    pub fn roots(&self) -> impl Iterator<Item = &str> {
+        self.0.keys().map(String::as_str)
+    }
+
+    pub fn successors<'a>(&'a self, did: &'a str) -> impl Iterator<Item = (&'a str, i64)> {
         let predecessor = self.root(did);
         self.0.iter().filter_map(move |(candidate, root)| {
             let at = root.predecessors.get(did)?;

@@ -50,6 +50,32 @@ function recordsToShare(store: StateStore, root: string): string[] {
   return [...new Set([...selected].map(entry => entry.digest))].sort();
 }
 
+export type TakeoverInput = { knownRoots: string[]; now: number; records: string[]; peer: string };
+
+/** What a peer gets about the root it took over: `pred` in its own record, and committed to by that root. */
+export function takeover({ knownRoots, now, records, peer }: TakeoverInput) {
+  const store = new StateStore(knownRoots);
+  for (const record of records) store.add(record, now);
+  const root = store.get(peer)?.latest.record.pred?.root;
+  const known = root !== undefined && store.succession(root).successors.includes(peer);
+  return { sends: known ? { [root]: recordsToShare(store, root) } : {} };
+}
+
+const reopenStates: readonly Json[] = ['pending', 'denied', 'unavailable'];
+
+export function parseReopen({ message, padTo = 0 }: { message: string; padTo?: number }) {
+  const bytes = utf8(message.padEnd(padTo));
+  check(bytes.length <= 1024, 'size');
+  const m = parseStrict(bytes);
+  check(isObject(m) && m.t === 'mist-reopen' && m.v === 1 && m.use === 'tunnel', 'schema');
+  if (m.type === 'request') {
+    check(fields(m, 't v type use'), 'schema');
+    return { type: m.type };
+  }
+  check(m.type === 'result' && fields(m, 't v type use state') && reopenStates.includes(m.state), 'schema');
+  return { type: m.type, state: m.state };
+}
+
 export type ExchangeInput = { knownRoots: string[]; sharedRoots: string[]; now: number; records: string[]; message: string | null };
 
 export function exchange({ knownRoots, sharedRoots, now, records, message: input }: ExchangeInput) {

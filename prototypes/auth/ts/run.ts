@@ -7,7 +7,7 @@ import {
 } from './common.ts';
 import { compareRecords, delegationSigningString, verifyEnvelope, type EnvelopeContext } from './envelope.ts';
 import { grantDomain, verifyGrant, type GrantContext } from './grant.ts';
-import { exchange, parseMessage, type ExchangeInput } from './message.ts';
+import { exchange, parseMessage, parseReopen, takeover, type ExchangeInput, type TakeoverInput } from './message.ts';
 import { derive, readRequest, readResponse, type PairingInput } from './pairing.ts';
 import { runSessionCase, type SessionCase } from './session.ts';
 import { mergeStates, mistsignRevocation, stateDigest, stateDomain, StateStore, type MergeInput } from './state.ts';
@@ -38,7 +38,8 @@ type EnvelopeSuite = Suite<EnvelopeVector> & {
 };
 type PairingVector = Vector & { [K in keyof PairingInput]: { kind: K; input: PairingInput[K] } }[keyof PairingInput];
 type MessageVector = Vector & (
-  | { kind: 'parse'; input: { message: string; padTo?: number } }
+  | { kind: 'parse' | 'reopen'; input: { message: string; padTo?: number } }
+  | { kind: 'takeover'; input: TakeoverInput }
   | { kind: 'exchange'; input: ExchangeInput }
 );
 type VaultVector = Vector & { [K in keyof VaultInput]: { kind: K; input: VaultInput[K] } }[keyof VaultInput];
@@ -213,6 +214,8 @@ runSuite(messageFile, readSuite<Suite<MessageVector>>(messageFile), test => {
   switch (test.kind) {
     case 'parse': return parseMessage(test.input);
     case 'exchange': return exchange(test.input);
+    case 'takeover': return takeover(test.input);
+    case 'reopen': return parseReopen(test.input);
     default: throw new Error('Unknown message case kind');
   }
 });

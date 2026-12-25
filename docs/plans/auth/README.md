@@ -146,13 +146,14 @@ mistseed の `scripts/sync-vectors.mjs` の `files` に、上の 4 つと[運び
 
 ### 運び方
 
-T15 と T23 で決めるとしていた形式は、mistseed の実装を元に決めた。実装の間で同じ byte 列を扱えるよう、ベクタを置く。
+T15 と T23 で決めるとしていた形式は mistseed の、再開の依頼は mistl の実装を元に決めた。実装の間で同じ byte 列を扱えるよう、ベクタを置く。
 
 | 形式 | 仕様 | 検証ベクタ |
 |---|---|---|
 | ペアリング v2 | [did-delegation.md](../../data-contracts/docs/did-delegation.md#メッセージv2) | [auth-pairing-v2.json](../../data-contracts/test-vectors/auth-pairing-v2.json) |
 | Envelope v2 の `grant` | [signed-envelope-v2.md](../../data-contracts/docs/signed-envelope-v2.md#grant) | [signed-envelope-v2.json](../../data-contracts/test-vectors/signed-envelope-v2.json) |
 | `capability` のメッセージ | [state.md](state.md#capability-のメッセージ) | [auth-message-v1.json](../../data-contracts/test-vectors/auth-message-v1.json) |
+| `tunnel` の再開の依頼 | [grant.md](grant.md#再開の依頼) | 同上 |
 
 ### まだ決めていないこと
 
@@ -163,8 +164,6 @@ T15 と T23 で決めるとしていた形式は、mistseed の実装を元に�
 | 期限切れの `escrow` の Grant も、`chat` と `profile` のように自動で戻すか(S8 の範囲。今は戻さないので、7 日以上 root に届かない端末は、新しい保管庫コードを受け取るのにつなぎ直しが要る。オーナーが決める) | T32 |
 | 外した端末が、項目ごとの部屋を読み書きできる問題への対処([残る危険](vault.md#端末を外す)) | T35〜T36 |
 | 合意書と時刻証明に、状態記録の digest を含める方法 | T20 |
-| 2 台目の mistl を `native` の端末として載せるために、ペアリングで種類を伝える方法 | T30 |
-| 端末が `tunnel` の再開を頼む `capability` のメッセージ | T31 の段階 1 |
 | パスキーの確認ページのドメイン(オーナーが決める)と、確認の内容の形式 | T31 の段階 2 |
 
 DelegationV1 以外の旧形式(wireSign v1 など)の読み取りをいつ終えるかも決まっていない。Q2 はそこに広げない。

@@ -444,6 +444,16 @@ fn auth_messages() {
         let input = &case["input"];
         match string(case, "kind") {
             "parse" => verdict(message::parse(&padded(input))),
+            "reopen" => verdict(message::parse_reopen(&padded(input))),
+            "takeover" => {
+                let now = input["now"].as_i64().unwrap();
+                let store = ingest(
+                    &strings(input, "records"),
+                    &strings(input, "knownRoots"),
+                    now,
+                );
+                verdict(Ok(message::takeover(&store, string(input, "peer"))))
+            }
             "exchange" => {
                 let roots = strings(input, "knownRoots");
                 let now = input["now"].as_i64().unwrap();

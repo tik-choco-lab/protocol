@@ -130,6 +130,8 @@ RESET の受信は、ベクタに含めない。
 | `kind` | 入力と結果 |
 |---|---|
 | `parse` | メッセージの形。`padTo` があれば、末尾に空白を足してその byte 数にしてから読む。`count` は要素の数。要素の中の記録や Grant は検証しない |
+| `takeover` | `knownRoots` の下で `records` を時刻 `now` で順に取り込んだ状態で、DID が `peer` の相手に、[引き継いだ前の root の記録](../../plans/auth/state.md#前の-root-の記録を取り寄せる)として送るもの。`sends` は `exchange` と同じ形 |
+| `reopen` | [再開の依頼](../../plans/auth/grant.md#再開の依頼)の形。`padTo` は `parse` と同じ。結果は `type` と、`result` なら `state` |
 | `exchange` | `knownRoots` の下で `records` を時刻 `now` で順に取り込んだ状態で、`sharedRoots` を共有する相手とやりとりする。`message` が `null` なら、セッションの確立時に送る `have` と `want`。あれば、それを受けた結果の `want`(昇順)と、root ごとに送る記録の digest `sends`(昇順) |
 
 `conflict` の 2 つの digest は昇順に並べて比べる。流量の上限と、保存・ほかの相手への転送は含めない。

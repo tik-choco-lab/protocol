@@ -45,6 +45,12 @@
       "summary": "ファイル/フォルダを mistlib storage (OPFS mistlib-blocks) 上で受け渡すための 中立なコンテナ形式。元は tc-storage の内部形式だったものを、folder-export / drive-index トピック(SHARED_BUS.md)の登場に伴い ファミリー共通のバージョン付き契約として昇格した。正準実装は tc-storage src/storage/domain.ts / src/crypto/crypto.ts、互換移植は tc-travel src/lib…"
     },
     {
+      "path": "docs/data-contracts/docs/escrow-changed.md",
+      "slug": "escrow-changed",
+      "title": "tc-escrow の変更の知らせ(escrow_changed)",
+      "summary": "預かり先(mistl)が、保管庫の slot が変わったことを、同じ部屋の端末へすぐ知らせるメッセージ。端末は 60 秒ごとの確認を待たずに 新しい内容を取りに行ける。"
+    },
+    {
       "path": "docs/data-contracts/docs/global-articles-wire.md",
       "slug": "global-articles-wire",
       "title": "グローバル記事配信ワイヤ(tc-global-articles)",

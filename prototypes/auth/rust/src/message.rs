@@ -117,3 +117,37 @@ pub fn answer(store: &Store, shared: &[&str], raw: &[u8]) -> Result<Value> {
     }
     Ok(json!({"want": want, "sends": sends}))
 }
+
+/// The records to send unasked: those of the root that `peer` took over.
+pub fn takeover(store: &Store, peer: &str) -> Value {
+    let mut sends = BTreeMap::new();
+    for did in store.roots() {
+        if store
+            .successors(did)
+            .any(|(successor, _)| successor == peer)
+        {
+            sends.insert(did, store.root(did).unwrap().to_share());
+        }
+    }
+    json!({ "sends": sends })
+}
+
+/// A request to reopen an expired `tunnel` grant, or the answer.
+pub fn parse_reopen(raw: &[u8]) -> Result<Value> {
+    if raw.len() > 1024 {
+        return Err("size");
+    }
+    let message = canonical::parse(raw)?;
+    let common = message["t"] == "mist-reopen" && message["v"] == 1 && message["use"] == "tunnel";
+    match (message["type"].as_str(), message["state"].as_str()) {
+        (Some("request"), None) if common && fields(&message, &["t", "v", "type", "use"], &[]) => {
+            Ok(json!({"type": "request"}))
+        }
+        (Some("result"), Some(state @ ("pending" | "denied" | "unavailable")))
+            if common && fields(&message, &["t", "v", "type", "use", "state"], &[]) =>
+        {
+            Ok(json!({"type": "result", "state": state}))
+        }
+        _ => Err("schema"),
+    }
+}
