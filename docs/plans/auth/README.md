@@ -174,6 +174,7 @@ T15 と T23 で決めるとしていた形式は mistseed の、再開の依頼�
 | Envelope v2 の `grant` | [signed-envelope-v2.md](../../data-contracts/docs/signed-envelope-v2.md#grant) | [signed-envelope-v2.json](../../data-contracts/test-vectors/signed-envelope-v2.json) |
 | `capability` のメッセージ | [state.md](state.md#capability-のメッセージ) | [auth-message-v1.json](../../data-contracts/test-vectors/auth-message-v1.json) |
 | `tunnel` の再開の依頼 | [grant.md](grant.md#再開の依頼) | 同上 |
+| 合意書の `stateDigest` と `states` | [grant.md](grant.md#合意書に添える状態記録) | [auth-state-v1.json](../../data-contracts/test-vectors/auth-state-v1.json) の `signing` (状態記録の digest のみ) |
 
 ### まだ決めていないこと
 
@@ -182,7 +183,6 @@ T15 と T23 で決めるとしていた形式は mistseed の、再開の依頼�
 | 論点 | 決める作業 |
 |---|---|
 | 端末を外した後の、項目ごとの部屋の扱い([端末を外す](vault.md#端末を外す)) | T35〜T36 |
-| 合意書と時刻証明に、状態記録の digest を含める方法 | T20 |
 | パスキーの確認ページのドメイン(オーナーが決める)と、確認の内容の形式 | T31 の段階 2 |
 
 DelegationV1 以外の旧形式(wireSign v1 など)の読み取りをいつ終えるかも決まっていない。Q2 はそこに広げない。

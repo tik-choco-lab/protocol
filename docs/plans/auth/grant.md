@@ -232,9 +232,9 @@ type ReopenMessage = { t: 'mist-reopen', v: 1, use: 'tunnel' } & (
 
 | 名前 | 意味 |
 |---|---|
-| `at` | 判定する時刻。セッションでは現在時刻、ファイル署名では mistsign の判定時刻 |
+| `at` | 判定する時刻。セッションでは現在時刻、ファイル署名と合意書では mistsign の判定時刻 |
 | `timeProven` | `at` が時刻証明(RFC 3161)で確かめたものか。セッションでは偽 |
-| `holder` | セッションの DID、またはファイルに署名した DID。**ノード ID から引いた DID は使わない** |
+| `holder` | セッションの DID、またはファイルや意思表示に署名した DID。**ノード ID から引いた DID は使わない** |
 | `verifier` | 検証者自身の DID |
 | `use`、`act`、`res` | 要求の内容。`use` は、要求を運んだセッションの用途と同じ |
 | `trustedRoots` | 許可の発行を認める DID(自分自身と、手元の設定) |
@@ -321,12 +321,45 @@ type ReopenMessage = { t: 'mist-reopen', v: 1, use: 'tunnel' } & (
 | 3 | 判定に使う記録の `ts` が `at - 24 時間` 以降 | `tunnel`、`agreement` | `state-stale` |
 | 4 | その相手が発行した `device` の `aud` が、判定に使う記録の `devices` にある | `tunnel`、`agreement` | `device-unlisted` |
 
-`agreement` の束には、承諾の時点の状態記録を入れる。後から検証する人が、その時点の端末の一覧を確かめられる。後で分かった失効は、上の「失効」の規則で別に適用する。
-`ts` は本人の申告なので、承諾の署名と時刻証明の対象に記録の digest も含める。含め方は T20 で決める。
-
 Grant を使わず、`holder` 自身が allow 規則に載っている場合は、記録が無くても許可してよい。ただし、`holder` の記録に
 番号の衝突があれば重い用途(`tunnel`、`file-sign`、`agreement`)を、引き継ぎがあればすべての用途を止める。
 `person` として allow 規則に当てる root も同じ。
+
+### 合意書に添える状態記録
+
+`agreement` の Grant で意思表示をするときは、その時点で最新の当事者の[状態記録](state.md#形式)を選ぶ。
+記録の `ts` は本人の申告なので、どの記録を使ったかを意思表示の署名と時刻証明で確かめられるようにする。
+
+| 場所 | 入れるもの |
+|---|---|
+| 意思表示の `grant` | 当事者(`party` = `iss`)が署名端末(`fromId` = `aud`)に出した Grant 1 件 |
+| 意思表示の `stateDigest` | `root` が `party` の記録の digest。`sig` を含む記録全体の正規 JSON(UTF-8)の SHA-256 を小文字の hex 64 桁で表す。接頭辞は付けない |
+| 束の `states` | 各意思表示が指す署名済みの記録の配列(`StateV1[]`)。当事者の記録だけを入れる。最大 256 件、正規 JSON で各 48 KiB まで。空なら省略する |
+
+`grant` と `stateDigest` は対で使う。root が直接署名するときは両方とも省く。
+片方しかない場合や `stateDigest` の形式が違う場合は、束全体を拒否する。
+
+**署名と時刻証明**
+
+1. 端末は意思表示から最上位の `signature` だけを除き、`grant` と `stateDigest` を含む正規 JSON に署名する。
+2. `signature` を含む意思表示全体の正規 JSON(UTF-8)の SHA-256 を求める。`sha256:` にその小文字の hex 64 桁を
+   続けたものが `decisionId`。意思表示自体には書き込まない。
+3. 時刻証明を付けるときは、手順 2 のハッシュ値 32 バイトを RFC 3161 の `messageImprint` の `hashedMessage` に使う。
+   束の `timestamps` に `{ decisionId, tokenBase64 }` を入れる。検証者は署名を確かめ、同じ手順で求めた ID と
+   ハッシュ値を添付の ID とトークンの対象に照らして時刻証明を検証する。束に後から別の記録を足しても、この値は変わらない。
+
+**状態記録の検証**
+
+1. 束の各記録の形式と root の署名を確かめる。不正な記録、検証時の現在時刻より 5 分を超えて先の記録、
+   当事者以外の記録があれば束全体を拒否する。
+2. 束と手元の記録を合わせ、意思表示ごとに[上の表](#状態記録を取得できないとき)の検査を行う。
+   `at` は採用した時刻証明の `genTime`。時刻証明が任意で自己申告を使うときは `signedAt` とし、`timeProven` は偽とする。
+3. 表で選んだ最大番号の記録に加えて、`party` の記録のうち digest が `stateDigest` と一致するものも調べる。
+   見つからないか `ts > at + 5 分` なら `state-unavailable`、`ts < at - 24 時間` なら `state-stale`、
+   `devices` に `fromId` が無ければ `device-unlisted` とする。別の記録では代用できない。
+
+記録の検査で Grant が無効になった意思表示は成立の判定に数えない。後で分かった失効も
+[失効の規則](#失効と状態記録)に従って適用する。
 
 ## 運び方
 
