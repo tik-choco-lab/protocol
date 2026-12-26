@@ -24,7 +24,7 @@
       "path": "docs/data-contracts/docs/conventions.md",
       "slug": "conventions",
       "title": "規約",
-      "summary": "dev サーバーはアプリごとに別ポートで動くため localStorage/OPFS は共有されない。 クロスアプリ連携を確認する際は、本番相当の同一オリジン配信で行うこと(README.md 参照)。"
+      "summary": "このリポジトリで今後定義する通信・保存形式には、方式の識別子 suite と形式の版 version を必ず含める。既存形式の後継版も対象とする。例えば、鍵共有のメッセージ、 署名付きレコード、暗号化した保存データに適用する。"
     },
     {
       "path": "docs/data-contracts/docs/did-delegation.md",

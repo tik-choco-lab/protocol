@@ -47,7 +47,7 @@ tc-protocol はあくまで**仕様ドキュメントと参照用の型定義**�
 ## ドキュメント構成
 
 - [docs/keys/](docs/keys/) : アプリごとの localStorage キーカタログ
-- [docs/conventions.md](docs/conventions.md) : 命名規約・スキーマ進化ルール・クロスアプリ読み取りの原則
+- [docs/conventions.md](docs/conventions.md) : 命名規約・スキーマ進化ルール・新しい通信・保存形式の暗号方式と版・クロスアプリ読み取りの原則
 - [docs/did-identity.md](docs/did-identity.md) : tc-storage/tc-chat/tc-vrm-viewer が共有する DID identity の統一仕様
 - [docs/mistllm-wire.md](docs/mistllm-wire.md) : tc-mistllm の P2P ワイヤプロトコル(mistlib ルーム上の JSON メッセージ)仕様
 - [docs/escrow-changed.md](docs/escrow-changed.md) : 分散保管庫(tc-escrow v1)の変更を端末へすぐ知らせるメッセージの仕様
