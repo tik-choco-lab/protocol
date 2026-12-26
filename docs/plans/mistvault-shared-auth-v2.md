@@ -32,22 +32,18 @@ tc-sign `docs/DESIGN.md` §7.2(失効文書)
 
 ### 1.2 roomId が担っている 4 つの役割
 
-| 役割 | 現状 | 問題 |
-|---|---|---|
-| 接続識別子 | リアルタイム同期の mistlib ルーム名(tc-note・tc-books)、招待リンク | 接続のために配る値が、そのまま鍵になる |
-| データ暗号鍵 | PBKDF2 の入力 | 知った人は過去・未来の全データを読める。短い部屋名(tc-chat)は総当たりで推測され得る |
-| 書き込み権限 | `writeSeed` を全員が同じ値で導出 | 閲覧だけの参加者を作れない。誰が書いたかを mistl も他の参加者も区別できない |
-| 排除・失効 | 「共有を停止」= roomId の付け替え | 付け替え中に新端末で復元すると古い room の最新を使う既知の限界(encrypted-escrow-v1 §9.2) |
+v1 では同じ roomId が次の役割を兼ねており、個別に変更できない。
+
+| 役割 | roomId の使い方 |
+|---|---|
+| 接続識別子 | リアルタイム同期の mistlib ルーム名(tc-note・tc-books)、招待リンク |
+| データ暗号鍵 | PBKDF2 の入力 |
+| 書き込み権限 | 全員が同じ `writeSeed` を導出 |
+| 排除・失効 | 「共有を停止」で roomId を付け替える |
 
 ほかに確認した点:
 
-- mistlib の Nostr シグナリングは roomId を `derive_room_scope`(アプリ群共通の招待秘密 + 時間区切り)で
-  ハッシュしてからリレーに出す。招待秘密はアプリ群で公開の固定値なので、**推測しやすい roomId はリレー運営者が照合できる**。
-  128bit 乱数の roomId なら実害は小さい。
-- ブラウザー版の MistVault は `mistl-did-hello-v1` を送らない(mistvault・mistseed のソースに該当なし)。
-  mistl の `authz` は検証済み DID がない相手に allow 規則を適用しないため、**ブラウザーからの escrow 書き込みを DID で絞る手段は今はない**
-  (`escrow` を `allowlist` にするとブラウザーは全員拒否される)。
-- DID 委譲(`DelegationV1`)は深さ 1・失効リストなし・短命で再発行。ファイル署名(`.tcsig`)にだけ、root が署名する
+- DID 委譲(`DelegationV1`)は深さ 1・短命で再発行。ファイル署名(`.tcsig`)にだけ、root が署名する
   失効文書 `tc-sign:revocation` v1 を検証者が任意に適用できる(protocol develop の did-delegation.md)。
 - tc-chat の個人保管庫は DID 鍵の署名(Ed25519 は決定的)から秘密を導出している(tc-docs `drafts/identity-and-package-strategy-v1.md`)。
   DID 鍵を作り直すと開けなくなる。
@@ -138,7 +134,7 @@ roomId からの鍵導出は変えず、checkpoint の**暗号化された中身
 | 接続識別子の漏洩で読める | 読める | 読めない | 読めない | 読めない |
 | 閲覧者だけの参加 | × | ○ | ○ | ○ |
 | 書き込み者の特定 | 中身の署名のみ(mistl は不明) | ○ | ○ | ○ |
-| 排除・端末紛失への対応 | roomId 付け替え(既知の限界あり) | 全員へ手で再配布 | 自動(世代更新 + 再配達) | 自動 |
+| 排除・端末紛失への対応 | roomId 付け替え | 全員へ手で再配布 | 自動(世代更新 + 再配達) | 自動 |
 | 鍵を失う危険 | 低(roomId を覚えていれば開ける) | 中(配り漏れ) | 中 → 復旧鍵・保管人で低くできる | 中 |
 | mistl の変更 | なし〜小 | 中(head v2 と台帳検査) | 中(同左) | 大 |
 | アプリ・ライブラリの変更 | 小 | 中 | 大(ただし MistVault 内に閉じる) | 非常に大 |
@@ -330,7 +326,7 @@ mistl が新たに検査すること(新機能 `features: ["v2"]` として広�
 | Q6 | 所有者の複数署名(しきい値) | v2 では 1 署名。所有者 2 人以上を推奨するだけにする |
 | Q7 | 暗号用鍵の方式 | X25519(WebCrypto)。対応しない環境のために P-256 を `alg` で足せる形にする。各ブラウザーの実機確認が要る |
 | Q8 | 最初に移す対象 | 個人保管庫(共有がなく、台帳の並行更新が起きにくい)→ tc-books の帳簿 → tc-note のフォルダ → tc-linkai・tc-chat・tc-storage |
-| Q9 | 同期ルームのメッセージの暗号化 | 必須にする。今は roomId を知る人しか入れないことに頼っているため、v2 で公開 ID にすると平文では済まない |
+| Q9 | 同期ルームのメッセージの暗号化 | 必須にする |
 
 ## 8. 段階的な移行
 
@@ -342,7 +338,7 @@ mistl が新たに検査すること(新機能 `features: ["v2"]` として広�
 | 段階 | 内容 | 互換への影響 |
 |---|---|---|
 | 0 | この文書の合意(§7 の決定)。公開仕様は変えない | なし |
-| 1 | 形式を変えない強化(案 A の一部): 新しい項目の roomId を必ず 128bit 乱数にする(tc-chat の任意の部屋名は警告)、招待リンクの roomId をクエリではなくフラグメントへ、checkpoint の中身に作者の SignedEnvelopeV2 署名を入れる(読み手は無視してよい追加フィールド)、ブラウザーの DID hello 送信を mistseed に入れる | なし(中身の追加フィールドだけ。アプリごとの `parse` が未知のフィールドを許すことを確認してから) |
+| 1 | 形式を変えない強化(案 A の一部): 新しい項目の roomId を必ず 128bit 乱数にする、招待リンクでは roomId をフラグメントに入れる、checkpoint の中身に作者の SignedEnvelopeV2 署名を入れる(読み手は無視してよい追加フィールド)、ブラウザーの DID hello 送信を mistseed に入れる | なし(中身の追加フィールドだけ。アプリごとの `parse` が未知のフィールドを許すことを確認してから) |
 | 2 | 仕様とテストベクター: protocol に `tc-vault2` の文書と TS/Rust 共通ベクター(作成文書・台帳・包み・head)を Draft で追加。mistvault に実験用 API(既定では無効)、mistl に `features: ["v2"]` | なし(新しい型だけ。古い mistl は未知の type を無視する) |
 | 3 | 個人保管庫を v2 へ(§8.2)。v1 は読み取り専用で残す | 古いアプリは v1 を読み続けられる(§8.4) |
 | 4 | 項目別の保管庫を v2 へ(§8.3)。新規項目は v2 が既定 | 移行済みの項目は古いアプリで「新しい版が必要」と表示 |
@@ -365,7 +361,7 @@ v1 には所有者がいないので、**最初に移行した端末が所有者
 3. 移行期間(例 90 日)中、v1 の書き手鍵で申請に署名した端末は、所有者の承認なしに編集者として追加する
    (v1 で書けた人の権利を移行で失わせない)。招待の `invite` 操作の特別な形として扱う。
 4. 移行期間が過ぎたら自動追加をやめる。その後は通常の招待で参加する。
-5. 「共有を停止」(roomId の付け替え)は v2 では参加者の削除と世代更新に置き換わり、既知の限界(§1.2)がなくなる。
+5. v2 では「共有を停止」(roomId の付け替え)を参加者の削除と世代更新に置き換える。
 
 ### 8.4 古いアプリとの併存
 
@@ -401,11 +397,7 @@ v1 には所有者がいないので、**最初に移行した端末が所有者
 - protocol(develop)の `did-delegation.md` は、mistl の root で失効させる方法として `mistl key export | mistsign key revoke --root-key` を
   載せている。tcr の TCR-75 は「ルート秘密鍵は mistl の外に出さない」「`--root-key` は使わない」を方針としており、食い違う。
   `mistl key revoke` の実装までは「暫定」と明記するか、TCR-75 側を改めるかを決める必要がある。
-- mistl `docs/identity.md` の「there's no revocation list」は P2P の送信者解決については正しいが、ファイル署名の失効文書
-  (`tc-sign:revocation`)に触れていない。protocol の did-delegation.md への参照を足すとよい。
-- mistl `docs/escrow.md` は書き手の固定(TOFU)を書いているが、`docs/authorization.md` の「slot の現 head の書き手を capability の
-  発行者として信頼する」と組み合わせると、**roomId を知る人は誰でもその slot の capability を発行できる**。v1 の割り切りとして
-  authorization.md に明記するとよい。
+- mistl `docs/identity.md` に、ファイル署名の失効文書(`tc-sign:revocation`)について protocol の did-delegation.md への参照を足すとよい。
 - tc-docs `drafts/identity-and-package-strategy-v1.md` の版の表は mistvault を 0.3.1 としているが、tcr の TCR-78 では npm の latest が 0.4.0
   (develop は 0.4.1)。
 - tc-docs `drafts/encrypted-escrow-v1.md` §8.1 の「mistl / wire は無変更」は 2026-11-14 時点の記述で、その後 mistl に削除・複製・

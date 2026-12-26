@@ -212,7 +212,7 @@ peer に内包する場合は外側を含めてこの上限内であること。
 | 既存形式 | 署名/検証の扱い |
 |---|---|
 | mistseed の flat wire (`src/identity/wire.ts`, `stableStringify.ts`) | 元の stableStringify で検証。無効な委譲は leaf に縮退 |
-| mistseed / tc-linkai の peer proof `did` / `didSig` | `mistseed/peer-did/v1\n<room>\n<peerId>` または `tc-linkai/peer-did/v1\n<room>\n<peerId>` (信頼済み context のみ)。proof はプロフィール本文を署名していない |
+| mistseed / tc-linkai の peer proof `did` / `didSig` | `mistseed/peer-did/v1\n<room>\n<peerId>` または `tc-linkai/peer-did/v1\n<room>\n<peerId>` (信頼済み context のみ) |
 | gdm-world の flat v1 record (`wires.ts`, `catalogStore.ts`, `delegation.ts`) | 元の署名・作者判定・マージ規則で検証 |
 | mistl の `t: "mistl-did-hello-v1"` (`net/peer_auth.rs`) | `node`・room・署名・時刻・hex nonce 等の元の規則で検証 |
 | mistl の `t: "mistl-profile-v1"` (`net/peer_profile.rs`) | transport/DID の対応、元の署名・プロフィール規則で検証 |

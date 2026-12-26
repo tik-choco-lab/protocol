@@ -347,8 +347,7 @@ DID と比べて扱いを決める。どちらでもないものと、署名の�
 
 ## DelegationV1 との関係
 
-旧形式の仕様は [did-delegation.md](../../data-contracts/docs/did-delegation.md)。v1 には用途も ID も無く、深さは 1、
-P2P では失効を見ない。
+旧形式の仕様は [did-delegation.md](../../data-contracts/docs/did-delegation.md)。v1 には用途も ID も無く、深さは 1。
 
 | v1 | Grant |
 |---|---|
@@ -359,7 +358,6 @@ P2P では失効を見ない。
 | 無効なら leaf 名義に縮退 | 無効なら使わない |
 
 **切り替え**: Grant を実装した版から、v1 の委譲を受け入れない(Q2)。移行期間、受け入れ終了日、互換の設定は置かない。
-旧形式が残る間は、チャット用に委譲した鍵で本人の署名ができてしまうため。
 
 - セッションと P2P のどの用途でも、v1 を本人の根拠にしない。`chat` と `profile` も例外にしない。
 - 同じ版で、v1 の発行をやめて Grant に置き換える。v1 を自動で Grant に変換しない。root が新しく署名する。
