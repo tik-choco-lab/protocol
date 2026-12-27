@@ -28,7 +28,6 @@ tc-sign `docs/DESIGN.md` §7.2(失効文書)
 - 項目別の保管庫(tc-note のフォルダ、tc-books の帳簿、tc-linkai の世界、tc-chat の部屋、tc-storage の共有フォルダ)は
   `roomId` を入力にする。個人保管庫は保管庫コード `tcv1-…`(128bit 乱数)を入力にする。
 - mistl は最初に受け取った head の書き手公開鍵を slot ごとに固定(TOFU)し、以後 `parent`/`seq` の比較交換で更新する。
-  `mistl authz` の capability は「slot の現 head の書き手(raw 鍵を did:key に変換したもの)」を信頼できる発行者とみなす。
 
 ### 1.2 roomId が担っている 4 つの役割
 
