@@ -45,11 +45,14 @@ const PLACEHOLDER = '__APP_NAME__';
 // explicitly per app. `mistSignaling: true` opts an app into the shared
 // Nostr signaling namespace config
 // (protocol/docs/data-contracts/docs/mist-signaling.md) — only apps that
-// actually construct a mistlib `MistNode` need it; like llmConfig it has no
+// construct a mistlib `MistNode` themselves need it; like llmConfig it has no
 // per-app placeholder. tc-storage and tc-vrm-viewer don't use the mistlib
 // web wrapper at all (they call the wasm module directly from a different
 // vendor directory), so they stay `mistSignaling: false` and are handled
-// separately, not through this contract.
+// separately, not through this contract. Apps that rely on
+// @tik-choco/mistseed's default signaling config (tc-mistllm) are also
+// `mistSignaling: false`: mistseed carries the same namespace values, so
+// they join the family namespace without a vendored copy.
 const APPS = [
   { name: 'tc-note', dir: 'src/lib', lang: 'ts', sharedBus: true, appManifest: true, llmConfig: true, mistSignaling: true },
   { name: 'tc-storage', dir: 'src/storage', lang: 'ts', sharedBus: true, appManifest: true, llmConfig: false, mistSignaling: false },
@@ -65,7 +68,7 @@ const APPS = [
   // the reference (written by hand before this app was added to this table),
   // so vendoring it is a safe no-op — not "hand-written/diverged", just
   // previously unmanaged. It doesn't carry sharedBus yet.
-  { name: 'tc-mistllm', dir: 'src/lib', lang: 'ts', sharedBus: false, appManifest: true, llmConfig: true, mistSignaling: true },
+  { name: 'tc-mistllm', dir: 'src/lib', lang: 'ts', sharedBus: false, appManifest: true, llmConfig: true, mistSignaling: false },
   { name: 'tc-books', dir: 'src/lib', lang: 'ts', sharedBus: true, appManifest: true, llmConfig: true, mistSignaling: true },
   { name: 'tc-lingo', dir: 'src/lib', lang: 'ts', sharedBus: true, appManifest: true, llmConfig: true, mistSignaling: true },
   // tc-presenter's copies predate this script. The divergence is now understood:

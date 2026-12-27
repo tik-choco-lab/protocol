@@ -50,10 +50,10 @@ mistlib には既定値 `inviteSalt = "nostr-sig-test-local-salt"` / `inviteCode
 
 ## 適用範囲
 
-- **ブラウザアプリ11本**(下記「参加アプリ」参照): [reference/mistSignaling.ts](../reference/mistSignaling.ts)
+- **vendor コピーを持つブラウザアプリ10本**(下記「参加アプリ」のうち tc-mistllm 以外): [reference/mistSignaling.ts](../reference/mistSignaling.ts)
   / [reference/mistSignaling.js](../reference/mistSignaling.js) を vendor コピーし、
   `mistSignalingConfig()` の戻り値をそのまま `new MistNode(id, config)` に渡す。
-- **tc-home**: `@tik-choco/mistseed` の共有ノードを使う。mistseed が同じ `inviteSalt`/
+- **tc-home / tc-mistllm**: `@tik-choco/mistseed` の共有ノードを使う。mistseed が同じ `inviteSalt`/
   `inviteCode` を内蔵しているため、vendor コピーは持たず、配布対象にも含めない。
   mistseed の `signaling.mode` は `"nostr_auto"`(ローカルのリレーを先に試す)で、参照実装の
   `"nostr"` とは違うが、同じリレー上で互いに発見できる。
@@ -90,7 +90,7 @@ vendor された `mistSignaling.ts` を参照する形に変更)。
 - tc-news
 - tc-town
 - tc-travel
-- tc-mistllm
+- tc-mistllm(値は mistseed の既定の接続設定から得る。vendor コピーは持たない)
 - tc-books
 - tc-lingo
 - tc-presenter
@@ -99,7 +99,7 @@ vendor された `mistSignaling.ts` を参照する形に変更)。
 ## reference 実装 / vendor 運用
 
 sharedBus.ts / appManifest.ts / llmConfig.ts と同様、単一の npm パッケージとして共有せず、
-各参加アプリに同一契約のファイルを vendor コピーする(理由は [README.md](../README.md) の
+各参加アプリ(mistseed から値を得る tc-mistllm を除く)に同一契約のファイルを vendor コピーする(理由は [README.md](../README.md) の
 「原則: ランタイム依存禁止」参照)。参照実装は
 [reference/mistSignaling.ts](../reference/mistSignaling.ts) /
 [reference/mistSignaling.js](../reference/mistSignaling.js)。配布先・言語(TS/JS)は
