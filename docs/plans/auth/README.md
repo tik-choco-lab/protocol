@@ -101,7 +101,7 @@ mistseed の `scripts/sync-vectors.mjs` の `files` に、上の 4 つと[運び
 
 | # | 論点 | 決定 | 仕様 |
 |---|---|---|---|
-| Q2 | 旧形式の委譲(DelegationV1) | 移行期間を置かず、Grant に切り替える版から受け入れない。互換の設定も作らない。例外は、過去のファイル署名の確認だけ | [DelegationV1 との関係](grant.md#delegationv1-との関係) |
+| Q2 | 旧形式の委譲(DelegationV1) | 移行期間を置かず、Grant に切り替える版から受け入れない。互換の設定も作らない。例外は、過去のファイル署名の確認と、共有カタログに切り替え前からある記録の読み取りの 2 つだけ。後者は、アプリに同梱する固定の一覧に載っている記録に限る(日時では判定しない)。旧委譲での新しい書き込みと権限の付与は拒否する | [DelegationV1 との関係](grant.md#delegationv1-との関係)、[共有カタログの、切り替え前の記録](grant.md#共有カタログの切り替え前の記録) |
 | Q3 | Grant の期限の上限 | `tunnel` と `agreement` は 24 時間、ほかは 14 日 | [用途](grant.md#用途) |
 | Q4 | `mistl-cap-v1` の最長 366 日 | 14 日に縮める。長く許可する相手は allow 規則に載せる | [mistl-cap-v1 との関係](grant.md#mistl-cap-v1mcp-ticket-との関係) |
 | Q5 | `rel` と `act` | 必須 | [形式](grant.md#形式) |
@@ -113,6 +113,8 @@ mistseed の `scripts/sync-vectors.mjs` の `files` に、上の 4 つと[運び
 | Q11 | 再委譲を禁じる印 | v1 では足さない。受け手が中継すれば同じことができ、印では防げない | [親より広くない](grant.md#親より広くない) |
 | Q13 | セッションの通信形式 | mistl の実装のまま確定する | [session.md](session.md) |
 | Q14 | セッションの用途 | `chat` と `profile` を足す | [用途](session.md#用途) |
+
+Q2 の共有カタログの例外は、上の承認より後の 2026-12-31 に足した草案の規則で、まだ確定していない。
 
 ### 同一アカウント
 
